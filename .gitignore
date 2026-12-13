@@ -1,0 +1,107 @@
+# ==============================================================================
+# migry v6.0 .gitignore
+# ==============================================================================
+
+# --- KiCad (v6 / v7 / v8+) ---
+*-backups/
+_autosave-*
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.kicad_pro-bak
+*.bak
+*.bck
+*.lck
+*.000
+*.dsn
+*.ses
+*.rpt
+*-cache.lib
+fp-info-cache
+sym-lib-table~
+fp-lib-table~
+*.tmp
+*.kicad_prl
+
+# --- CMake & Raspberry Pi Pico SDK ---
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+CMakeScripts/
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+Makefile
+CTestTestfile.cmake
+_deps/
+generated/
+elf2uf2/
+pioasm/
+pico-sdk/
+*.uf2
+*.elf
+*.elf.map
+*.bin
+*.hex
+*.dis
+*.map
+*.pio.h
+
+# --- C / C++ Build Artifacts ---
+*.o
+*.obj
+*.lo
+*.la
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.d
+*.gcda
+*.gcno
+*.gcov
+pi_os/step1_soak_test/uac1_soak
+
+# --- Rust / Go / Web UI (Step 5) ---
+target/
+Cargo.lock
+node_modules/
+dist/
+.npm/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Logs, Runtime & Temporary Data ---
+*.log
+*.swp
+*.swo
+*~
+.cache/
+migry_soak_*.log
+
+# --- OS & Editors ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project

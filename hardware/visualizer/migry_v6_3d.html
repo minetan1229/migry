@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>migry 3D Visualizer — v5.0 Final / v6.0 改訂案 高精細モデル</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #dce3ee;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #0f172a;
+      user-select: none;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      cursor: grab;
+    }
+    #canvas-wrap:active {
+      cursor: grabbing;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0;
+    }
+    .btn-pill { transition: all 0.15s ease; }
+    .btn-pill:hover { background: rgba(51, 65, 85, 0.9); }
+    .btn-active { background: #2563eb !important; color: #ffffff !important; border-color: #60a5fa !important; }
+    .btn-v5 { background: #0284c7 !important; color: #ffffff !important; border-color: #38bdf8 !important; }
+    .btn-v6 { background: #b45309 !important; color: #ffffff !important; border-color: #f59e0b !important; }
+    .btn-warn { background: #d97706 !important; color: #ffffff !important; border-color: #fbbf24 !important; }
+    .btn-ok { background: #059669 !important; color: #ffffff !important; border-color: #34d399 !important; }
+    .btn-danger { background: #dc2626 !important; color: #ffffff !important; border-color: #f87171 !important; }
+    #tooltip { pointer-events: none; transition: opacity 0.12s ease; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Top Header Bar with Model Switcher -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass rounded-xl p-1.5 pointer-events-auto flex items-center gap-1.5">
+      <button id="tab-v5" class="btn-pill btn-v5 text-xs px-3 py-1.5 rounded-lg border border-transparent font-bold">
+        v5.0 Final（正本忠実再現）
+      </button>
+      <button id="tab-v6" class="btn-pill text-xs px-3 py-1.5 rounded-lg border border-slate-600/60 text-slate-300 font-semibold">
+        v6.0 改訂案（アルミ＋木天板）
+      </button>
+      <span id="model-dim-badge" class="hidden md:inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-600 ml-1">
+        215×145×58 mm (PETG+ウォルナット埋込)
+      </span>
+    </div>
+
+    <!-- Camera Presets -->
+    <div class="glass rounded-xl p-1.5 pointer-events-auto flex flex-wrap items-center gap-1">
+      <button id="cam-iso" class="btn-pill btn-active text-xs px-2.5 py-1.5 rounded-lg border border-transparent text-slate-200 font-medium">斜め正面</button>
+      <button id="cam-top" class="btn-pill text-xs px-2.5 py-1.5 rounded-lg border border-transparent text-slate-200 font-medium">天板UI</button>
+      <button id="cam-back" class="btn-pill text-xs px-2.5 py-1.5 rounded-lg border border-transparent text-slate-200 font-medium">背面端子</button>
+      <button id="cam-left" class="btn-pill text-xs px-2.5 py-1.5 rounded-lg border border-transparent text-slate-200 font-medium">左側面</button>
+      <button id="cam-right" class="btn-pill text-xs px-2.5 py-1.5 rounded-lg border border-transparent text-slate-200 font-medium">右側面</button>
+      <button id="cam-side" class="btn-pill text-xs px-2.5 py-1.5 rounded-lg border border-transparent text-slate-200 font-medium">横断面</button>
+      <button id="btn-xray" class="btn-pill text-xs px-2.5 py-1.5 rounded-lg border border-slate-600/60 text-cyan-300 font-medium ml-1">内部透視</button>
+      <button id="btn-opentop" class="btn-pill text-xs px-2.5 py-1.5 rounded-lg border border-slate-600/60 text-amber-300 font-medium">天板オープン(解体)</button>
+      <button id="btn-cover" class="btn-pill text-xs px-2.5 py-1.5 rounded-lg border border-slate-600/60 text-emerald-300 font-medium">保護カバー OFF</button>
+    </div>
+  </header>
+
+  <!-- Right Control Drawer -->
+  <aside class="fixed right-3 top-20 z-20 w-64 max-w-[calc(100vw-24px)] glass rounded-xl p-3 space-y-2.5 text-xs hidden sm:block">
+    <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+      <span id="panel-title" class="font-semibold text-slate-100">v5.0 Final 正本シミュレータ</span>
+      <span id="power-badge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">USB-C 5V</span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-1.5">
+      <button id="btn-power" class="btn-pill btn-ok py-1.5 px-2 rounded-lg border border-transparent font-medium">電源 ON</button>
+      <button id="btn-rec" class="btn-pill py-1.5 px-2 rounded-lg border border-slate-600/60 text-slate-200 font-medium">REC 停止中</button>
+      <button id="btn-tuner" class="btn-pill py-1.5 px-2 rounded-lg border border-slate-600/60 text-slate-200 font-medium">チューナー OFF</button>
+      <button id="btn-ipspage" class="btn-pill py-1.5 px-2 rounded-lg border border-slate-600/60 text-sky-200 font-medium">IPS: P1 LIVE</button>
+      <button id="btn-plugs" class="col-span-2 btn-pill py-1.5 px-2 rounded-lg border border-slate-600/60 text-slate-200 font-medium">L字プラグ表示</button>
+      <button id="btn-wireless" class="col-span-2 btn-pill py-1.5 px-2 rounded-lg border border-slate-600/60 text-sky-300 font-medium">無線3段SW: Wi-Fi</button>
+      <button id="btn-unplug" class="col-span-2 btn-pill py-1.5 px-2 rounded-lg border border-slate-600/60 text-amber-200 font-medium">外部ケーブル抜去（無瞬断）</button>
+      <button id="btn-reboot" class="col-span-2 btn-pill py-1.5 px-2 rounded-lg border border-cyan-500/60 text-cyan-300 font-medium">起動演出を再生（Boot シーケンス）</button>
+    </div>
+
+    <!-- v6.0 optional guards & Pi deck lift -->
+    <div id="v6-options" class="hidden grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-700/60">
+      <button id="btn-v6-step" class="btn-pill py-1 px-2 rounded-lg border border-slate-600/60 text-slate-300 text-[11px]">上段段差 OFF</button>
+      <button id="btn-v6-bar" class="btn-pill py-1 px-2 rounded-lg border border-slate-600/60 text-slate-300 text-[11px]">ロールバー OFF</button>
+      <button id="btn-v6-lift" class="col-span-2 btn-pill py-1 px-2 rounded-lg border border-amber-500/60 text-amber-300 text-[11px]">Pi 4B中棚 リフト（電池確認）</button>
+    </div>
+
+    <!-- Tuner Pitch Slider -->
+    <div id="tuner-controls" class="space-y-1.5 bg-slate-900/70 rounded-lg p-2 border border-slate-700/70">
+      <div class="flex justify-between items-center">
+        <span class="text-slate-300 font-medium">ピッチ監視 / チューナー</span>
+        <span id="cent-readout" class="font-mono text-emerald-400 font-bold">0¢ (A2)</span>
+      </div>
+      <input id="tuner-slider" type="range" min="-50" max="50" value="0" class="w-full accent-emerald-500" />
+      <div class="flex justify-between text-[10px] text-slate-400">
+        <span>-50¢ (低)</span>
+        <button id="btn-tuner-mute" class="text-blue-300 underline">出力: MUTE</button>
+        <span>+50¢ (高)</span>
+      </div>
+    </div>
+
+    <!-- Quick Bank & Channel Controls -->
+    <div class="space-y-1.5">
+      <div class="flex justify-between items-center text-[11px] text-slate-400">
+        <span>バンク / CH ミュート</span>
+        <span id="bank-label" class="text-blue-300 font-semibold">BANK A (独立)</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1">
+        <button id="ui-ch1" class="btn-pill btn-ok py-1 rounded text-[11px] font-semibold border border-transparent">CH1</button>
+        <button id="ui-ch2" class="btn-pill btn-ok py-1 rounded text-[11px] font-semibold border border-transparent">CH2</button>
+        <button id="ui-ch3" class="btn-pill btn-ok py-1 rounded text-[11px] font-semibold border border-transparent">CH3</button>
+        <button id="ui-bank" class="btn-pill bg-slate-700/80 py-1 rounded text-[11px] font-semibold border border-slate-500/50">BNK▲</button>
+      </div>
+    </div>
+
+    <!-- Cable Color Legend -->
+    <div class="bg-slate-900/75 rounded-lg p-2 space-y-1 text-[10px] border border-slate-700/60">
+      <div class="font-semibold text-slate-200 mb-1">背面ケーブル色分け凡例</div>
+      <div class="grid grid-cols-2 gap-x-2 gap-y-1">
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></span>IN 1–3 (入力)</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span>OUT L/R (出力)</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-purple-500 inline-block"></span>PHONES</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-400 inline-block"></span>EXP / FS</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-100 inline-block"></span>USB-C 転送</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>USB-C 電源</div>
+      </div>
+    </div>
+
+    <!-- Spec Summary -->
+    <div id="spec-box" class="bg-slate-900/60 rounded-lg p-2 space-y-1 text-[11px] text-slate-300 border border-slate-700/50"></div>
+  </aside>
+
+  <!-- Bottom Status Bar -->
+  <div class="fixed bottom-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass rounded-xl px-3 py-2 pointer-events-auto flex items-center gap-2 text-xs">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="status-dot"></span>
+      <span id="status-msg" class="text-slate-100">高精細モデル更新：面取り筐体・シルク印刷PCB・JSTコネクタ・v6.0左奥Wi-Fi SWを反映しました</span>
+    </div>
+    <div class="sm:hidden glass rounded-xl p-1.5 pointer-events-auto flex items-center gap-1.5">
+      <button id="m-power" class="btn-pill btn-ok text-xs px-2 py-1.5 rounded-lg border border-transparent">電源</button>
+      <button id="m-tuner" class="btn-pill text-xs px-2 py-1.5 rounded-lg border border-slate-600/60 text-slate-200">チューナー</button>
+      <button id="m-plugs" class="btn-pill text-xs px-2 py-1.5 rounded-lg border border-slate-600/60 text-slate-200">L字プラグ</button>
+      <button id="m-unplug" class="btn-pill text-xs px-2 py-1.5 rounded-lg border border-slate-600/60 text-amber-200">抜去</button>
+    </div>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div id="tooltip" class="fixed z-30 glass rounded-lg px-2.5 py-1 text-[11px] text-white opacity-0 shadow-lg"></div>
+
+  <script>
+    (function () {
+      const state = {
+        activeModel: 'v5',
+        powerOn: true,
+        recMode: 'off',
+        ipsPage: 0,
+        ipsPageNames: ['P1 LIVE', 'P2 FX', 'P3 MIXER', 'P4 SD/SYS'],
+        liftDeck: false,
+        wirelessModes: ['OFF', 'BLE', 'Wi-Fi'],
+        wirelessIdx: 2,
+        bankIndex: 0,
+        banks: ['A', 'B', 'C', 'D'],
+        chMute: [false, false, false],
+        swNames: ['GATE', 'COMP', 'DRV', 'NAM', 'EQ', 'MOD', 'DLY', 'REV'],
+        swColors: [0x22c55e, 0x3b82f6, 0xf97316, 0xef4444, 0xeab308, 0xa855f7, 0x06b6d4, 0xec4899],
+        swOn: [true, true, false, true, true, false, true, true],
+        tunerOn: false,
+        tunerMute: true,
+        tunerCents: 0,
+        extPower: true,
+        xray: false,
+        openTop: false,
+        showCover: false,
+        showPlugs: true,
+        v6Step: false,
+        v6RollBar: false,
+        knobAngles: [0.4, -0.3],
+        booting: false,
+        bootStart: 0,
+        bootDuration: 3.6
+      };
+
+      const container = document.getElementById('canvas-wrap');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdce3ee);
+
+      const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 220);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Diffused bright studio lighting (zero harsh specular glare)
+      scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.56));
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.54);
+      keyLight.position.set(16, 32, 18);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.near = 5;
+      keyLight.shadow.camera.far = 85;
+      keyLight.shadow.camera.left = -26;
+      keyLight.shadow.camera.right = 26;
+      keyLight.shadow.camera.top = 26;
+      keyLight.shadow.camera.bottom = -26;
+      scene.add(keyLight);
+
+      const backLight = new THREE.DirectionalLight(0xffffff, 0.48);
+      backLight.position.set(-12, 18, -26);
+      scene.add(backLight);
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 140),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.95, metalness: 0.0 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -0.35;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(60, 30, 0x94a3b8, 0xcbd5e1);
+      grid.position.y = -0.34;
+      scene.add(grid);
+
+      // ============================================================
+      // Procedural Textures (Walnut, PCB Silkscreen, Knurl)
+      // ============================================================
+      function createWalnutTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024; c.height = 512;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 1024, 0);
+        grad.addColorStop(0, '#784b2c');
+        grad.addColorStop(0.28, '#8d5b37');
+        grad.addColorStop(0.62, '#6c4224');
+        grad.addColorStop(1, '#835230');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1024, 512);
+        for (let y = 0; y < 512; y += 2) {
+          const w1 = Math.sin(y * 0.032) * 18 + Math.cos(y * 0.015) * 10;
+          const alpha = 0.07 + (Math.sin(y * 0.11) * 0.5 + 0.5) * 0.16;
+          ctx.strokeStyle = y % 6 === 0 ? `rgba(34, 15, 4, ${alpha})` : `rgba(175, 122, 76, ${alpha * 0.55})`;
+          ctx.lineWidth = y % 4 === 0 ? 1.8 : 0.9;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(320, y + w1, 680, y - w1 * 0.7, 1024, y + w1 * 0.35);
+          ctx.stroke();
+        }
+        // Subtle wood pores
+        ctx.fillStyle = 'rgba(28, 12, 3, 0.16)';
+        for (let i = 0; i < 450; i++) {
+          const px = (i * 197) % 1024;
+          const py = (i * 89) % 512;
+          ctx.fillRect(px, py, 12 + (i % 18), 1.2);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+      const walnutTex = createWalnutTexture();
+
+      function createPcbTexture(baseHex, traceHex, title, subtitle, zones) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Copper ground plane grid & traces
+        ctx.strokeStyle = traceHex;
+        ctx.lineWidth = 3;
+        for (let i = 36; i < 480; i += 28) {
+          ctx.beginPath();
+          ctx.moveTo(24, i);
+          ctx.lineTo(180 + (i % 90), i);
+          ctx.lineTo(220 + (i % 90), i + 18);
+          ctx.lineTo(488, i + 18);
+          ctx.stroke();
+        }
+        // Via holes (gold rings)
+        for (let x = 44; x < 470; x += 52) {
+          for (let y = 44; y < 470; y += 52) {
+            ctx.fillStyle = '#eab308';
+            ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath(); ctx.arc(x, y, 2.0, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        // Corner M3 mounting pads
+        [[28, 28], [484, 28], [28, 484], [484, 484]].forEach(([mx, my]) => {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(mx, my, 15, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI * 2); ctx.fill();
+        });
+        // White silkscreen border & zone labels
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(10, 10, 492, 492);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 22px monospace';
+        ctx.fillText(title, 26, 46);
+        ctx.font = '500 16px monospace';
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillText(subtitle, 26, 70);
+        if (zones) {
+          zones.forEach((z) => {
+            ctx.strokeStyle = z.color || 'rgba(255,255,255,0.6)';
+            ctx.setLineDash([6, 4]);
+            ctx.strokeRect(z.x, z.y, z.w, z.h);
+            ctx.setLineDash([]);
+            ctx.fillStyle = z.color || '#ffffff';
+            ctx.font = '700 14px monospace';
+            ctx.fillText(z.label, z.x + 6, z.y + 18);
+          });
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      const b1Tex = createPcbTexture('#14532d', '#166534', 'migry BOARD 1 (95x95)', 'ANALOG 3ch + RP2040-ZERO', [
+        { x: 24, y: 92, w: 320, h: 390, label: 'AGND ZONE (3ch + HPA)', color: '#86efac' },
+        { x: 356, y: 92, w: 132, h: 390, label: 'DGND / I2S', color: '#93c5fd' }
+      ]);
+      const b2V5Tex = createPcbTexture('#1e3a8a', '#1d4ed8', 'migry BOARD 2 (95x68)', 'DIGITAL + LTC4412 UPS', [
+        { x: 24, y: 92, w: 280, h: 240, label: 'MCP23017 + Pi GPIO', color: '#bfdbfe' },
+        { x: 110, y: 342, w: 165, h: 140, label: 'ANTENNA KEEP-OUT 30x20', color: '#f87171' },
+        { x: 316, y: 92, w: 172, h: 390, label: 'UPS 4.85V/5V + SB540', color: '#fde047' }
+      ]);
+      const b2V6Tex = createPcbTexture('#1e3a8a', '#1d4ed8', 'migry v6 BOARD 2', 'DIGITAL + PD 12V/9V OR-ING', [
+        { x: 24, y: 92, w: 260, h: 390, label: 'MCP23017 + Pi 4B', color: '#bfdbfe' },
+        { x: 296, y: 92, w: 192, h: 390, label: 'CH224K + SB540x2', color: '#fde047' }
+      ]);
+
+      // Shared IPS Canvas Texture
+      const ipsCanvas = document.createElement('canvas');
+      ipsCanvas.width = 480; ipsCanvas.height = 300;
+      const ipsCtx = ipsCanvas.getContext('2d');
+      const ipsTex = new THREE.CanvasTexture(ipsCanvas);
+
+      // Matte / Satin Materials
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ef, metalness: 0.35, roughness: 0.44 });
+      const brushedAluMat = new THREE.MeshStandardMaterial({ color: 0x9aa8b8, metalness: 0.32, roughness: 0.54 });
+      const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.22, roughness: 0.62 });
+      const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92, metalness: 0.0 });
+      const icMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.58, metalness: 0.15 });
+      const pcbGreenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65, metalness: 0.08 });
+      const pcbBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.65, metalness: 0.08 });
+      const pcbPurpleMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.62, metalness: 0.1 });
+      const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.42, metalness: 0.48 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4, metalness: 0.45 });
+      const nylonMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78, metalness: 0.0 });
+      const relayMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.55, metalness: 0.05 });
+      const capBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.52, metalness: 0.2 });
+      const jstWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75, metalness: 0.0 });
+      const filmYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.55, metalness: 0.05 });
+      const silverCanMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.45 });
+
+      const cableColors = {
+        in: 0x2563eb, out: 0x10b981, phones: 0x9333ea, ctrl: 0x06b6d4, data: 0xf8fafc, power: 0xf59e0b
+      };
+
+      // ============================================================
+      // Rounded Extruded Geometry Helpers (High-Fidelity Shells)
+      // ============================================================
+      function createRoundedRectShape(w, d, r) {
+        const s = new THREE.Shape();
+        const hw = w / 2, hd = d / 2;
+        s.moveTo(-hw + r, -hd);
+        s.lineTo(hw - r, -hd);
+        s.quadraticCurveTo(hw, -hd, hw, -hd + r);
+        s.lineTo(hw, hd - r);
+        s.quadraticCurveTo(hw, hd, hw - r, hd);
+        s.lineTo(-hw + r, hd);
+        s.quadraticCurveTo(-hw, hd, -hw, hd - r);
+        s.lineTo(-hw, -hd + r);
+        s.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+        return s;
+      }
+
+      function createRoundedHollowWall(w, d, rOuter, wallT, height, mat) {
+        const outer = createRoundedRectShape(w, d, rOuter);
+        const hole = createRoundedRectShape(w - wallT * 2, d - wallT * 2, Math.max(0.15, rOuter - wallT * 0.7));
+        outer.holes.push(hole);
+        const geo = new THREE.ExtrudeGeometry(outer, {
+          depth: height, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2, curveSegments: 14
+        });
+        geo.rotateX(-Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      function createRoundedPlate(w, d, r, thickness, bevel, mat) {
+        const shape = createRoundedRectShape(w, d, r);
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: thickness, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 14
+        });
+        geo.rotateX(-Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      // Ultra-Compact Snap-Lock Protective Cover (smoked translucent PETG w/ 4 snap claws + embossed migry badge)
+      function buildCompactCover(W, H, D, cornerR, coverInnerClearance, snapX, labelText, customSkirtH) {
+        const g = new THREE.Group();
+        const wallT = 0.22; // slim 2.2mm wall for minimum footprint
+        const cW = W + wallT * 2 + 0.06;
+        const cD = D + wallT * 2 + 0.06;
+        const skirtH = customSkirtH || 1.1;
+        const roofH = coverInnerClearance; // minimal height clearing EC11 knobs (14.5mm) & SW plungers (15.5mm)
+        const totalH = skirtH + roofH;
+
+        const coverMat = new THREE.MeshStandardMaterial({
+          color: 0x334155, roughness: 0.38, metalness: 0.08, transparent: true, opacity: 0.58
+        });
+        const clawMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b, roughness: 0.55, metalness: 0.1, transparent: true, opacity: 0.85
+        });
+
+        // Hollow rounded skirt + upper side walls
+        const walls = createRoundedHollowWall(cW, cD, cornerR + 0.15, wallT, totalH - 0.22, coverMat);
+        walls.position.y = H - skirtH;
+        g.add(walls);
+
+        // Slim flat roof with chamfered edges
+        const roof = createRoundedPlate(cW, cD, cornerR + 0.15, 0.22, 0.06, coverMat);
+        roof.position.y = H + roofH - 0.22;
+        roof.userData = { label: labelText };
+        g.add(roof);
+
+        // 4 Cantilever Snap-Lock Claws w/ finger pull tabs (front & rear at ±snapX)
+        [[-snapX, cD / 2 + 0.06], [snapX, cD / 2 + 0.06], [-snapX, -cD / 2 - 0.06], [snapX, -cD / 2 - 0.06]].forEach(([cx, cz]) => {
+          const claw = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.35, 0.22), clawMat);
+          claw.position.set(cx, H - skirtH + 0.55, cz);
+          claw.userData = { label: 'スナップロック爪（返し1.5mm＋指掛けタブ：金具¥0で落下防止）' };
+          g.add(claw);
+          const tab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 0.42), clawMat);
+          tab.position.set(cx, H - skirtH - 0.05, cz + (cz > 0 ? 0.12 : -0.12));
+          g.add(tab);
+        });
+
+        // Embossed migry logo badge on cover center
+        const badge = makeBrandBandMesh(5.8, 1.1, '#f8fafc');
+        badge.position.set(0, H + roofH + 0.07, 0);
+        g.add(badge);
+
+        g.visible = false;
+        return { group: g, roof, restY: 0, liftedY: 5.5 };
+      }
+
+      // ============================================================
+      // Reusable High-Fidelity Component Builders
+      // ============================================================
+      function makeLabelMesh(text, w, h, fontSize, color, bgColor) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 80;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 256, 80);
+        if (bgColor) {
+          ctx.fillStyle = bgColor;
+          ctx.fillRect(6, 8, 244, 64);
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(6, 8, 244, 64);
+        }
+        ctx.fillStyle = color || '#ffffff';
+        ctx.font = '700 ' + (fontSize || 38) + 'px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 128, 40);
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+        mesh.rotation.x = -Math.PI / 2;
+        return mesh;
+      }
+
+      function makeBrandBandMesh(w, h, color) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 96;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 512, 96);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4.5;
+        for (let ch = 0; ch < 3; ch++) {
+          ctx.beginPath();
+          const y0 = 26 + ch * 20;
+          for (let x = 86; x <= 174; x += 4) {
+            const amp = Math.sin((x - 86) / 88 * Math.PI) * 8;
+            const y = y0 + Math.sin((x + ch * 14) * 0.28) * amp;
+            if (x === 86) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.fillStyle = color;
+        ctx.font = '700 46px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('migry', 194, 48);
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+        mesh.rotation.x = -Math.PI / 2;
+        return mesh;
+      }
+
+      // Realistic Knurled Anodized EC11 Knob
+      function buildKnurledKnob(x, y, z, label, idx, pointerHex, interactables) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        // Mounting bushing & nut
+        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.16, 6), chromeMat);
+        nut.position.y = 0.08;
+        g.add(nut);
+        // Main knurled skirt
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.72, 1.15, 28), darkMetalMat);
+        body.position.y = 0.72;
+        body.castShadow = true;
+        body.userData = { label: label + ' (クリックで回転)', action: 'knob', idx };
+        g.add(body);
+        interactables.push(body);
+        // Knurling ribs around perimeter
+        const ribGeo = new THREE.BoxGeometry(0.05, 1.0, 0.08);
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const rib = new THREE.Mesh(ribGeo, rubberMat);
+          rib.position.set(Math.sin(ang) * 0.68, 0.72, Math.cos(ang) * 0.68);
+          rib.rotation.y = ang;
+          g.add(rib);
+        }
+        // Chamfered brushed aluminum top cap
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.65, 0.16, 28), brushedAluMat);
+        cap.position.y = 1.34;
+        g.add(cap);
+        const ptr = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.44), new THREE.MeshBasicMaterial({ color: pointerHex }));
+        ptr.position.set(0, 1.43, -0.2);
+        g.add(ptr);
+        return g;
+      }
+
+      // Realistic PBS-24B-2 Footswitch (M12x22 washer + hex nut + threaded shaft + stepped plunger + LED bezel)
+      function buildFootswitch(x, y, z, sIdx, modelTag, interactables, swPlungers, swLedMats, showName) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        // M12 x φ22mm Stainless Large Washer
+        const washer = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 28), brushedAluMat);
+        washer.position.y = 0.06;
+        g.add(washer);
+        // Hex Nut
+        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.3, 6), chromeMat);
+        nut.position.y = 0.27;
+        g.add(nut);
+        // Threaded bushing collar
+        const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.46, 20), darkMetalMat);
+        thread.position.y = 0.58;
+        g.add(thread);
+        // Stepped plunger cap
+        const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.44, 0.82, 24), chromeMat);
+        plunger.position.y = 1.12;
+        plunger.castShadow = true;
+        plunger.userData = {
+          label: `SW${sIdx + 1}: ${state.swNames[sIdx]} (${modelTag}) - クリックでON/OFF`,
+          action: 'sw', idx: sIdx, restY: 1.12
+        };
+        g.add(plunger);
+        interactables.push(plunger);
+        swPlungers.push(plunger);
+        // Chrome LED Bezel + Pebble LED Dome
+        const ledBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.12, 16), chromeMat);
+        ledBezel.position.set(0, 0.06, -1.4);
+        g.add(ledBezel);
+        const lm = new THREE.MeshStandardMaterial({ color: state.swColors[sIdx], emissive: state.swColors[sIdx], emissiveIntensity: 1.8 });
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14), lm);
+        led.position.set(0, 0.15, -1.4);
+        g.add(led);
+        swLedMats.push(lm);
+
+        const lbl = makeLabelMesh(showName ? `SW${sIdx + 1} ${state.swNames[sIdx]}` : `SW${sIdx + 1}`, showName ? 3.2 : 2.1, 0.5, showName ? 28 : 34, '#ffffff', 'rgba(15,23,42,0.72)');
+        lbl.position.set(0, 0.025, 1.48);
+        g.add(lbl);
+        return g;
+      }
+
+      // Realistic Side Panel-Mount φ16.2mm Vandal-Resistant Pushbutton (with internal body + terminals)
+      function buildSideRoundSwitch(parent, internals, interactables, sideSign, xWall, y, z, ringHex, badgeText, badgeBg, label, action) {
+        const ringMat = new THREE.MeshStandardMaterial({ color: ringHex, emissive: ringHex, emissiveIntensity: 2.0 });
+        // Outer bezel flange
+        const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.9, 0.16, 28), chromeMat);
+        flange.rotation.z = Math.PI / 2;
+        flange.position.set(xWall + sideSign * 0.08, y, z);
+        parent.add(flange);
+        // Glowing ring
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.09, 12, 28), ringMat);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.set(xWall + sideSign * 0.17, y, z);
+        parent.add(ring);
+        // Actuator button
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.54, 0.24, 24), brushedAluMat);
+        btn.rotation.z = Math.PI / 2;
+        btn.position.set(xWall + sideSign * 0.19, y, z);
+        btn.userData = { label, action };
+        parent.add(btn);
+        interactables.push(btn);
+        // Side Badge
+        const lbl = makeLabelMesh(badgeText, 2.2, 0.56, 36, '#ffffff', badgeBg);
+        lbl.rotation.x = 0; lbl.rotation.y = sideSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+        lbl.position.set(xWall + sideSign * 0.04, y + 1.35, z);
+        parent.add(lbl);
+        // Internal threaded barrel & solder lugs
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.5, 18), darkMetalMat);
+        barrel.rotation.z = Math.PI / 2;
+        barrel.position.set(xWall - sideSign * 0.9, y, z);
+        internals.add(barrel);
+        return ringMat;
+      }
+
+      // Realistic SS-12F15 3-Position Slide Switch (with metal bracket, 3 ticks, internal body)
+      function buildSideWirelessSwitch(parent, internals, interactables, xWall, y, z) {
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 1.85), chromeMat);
+        bracket.position.set(xWall - 0.06, y, z);
+        parent.add(bracket);
+        const slot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 1.45), rubberMat);
+        slot.position.set(xWall - 0.08, y, z);
+        parent.add(slot);
+        const knob = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.44), darkMetalMat);
+        knob.position.set(xWall - 0.22, y, z + 0.4);
+        knob.userData = { label: '左側面 無線3段スライドSW SS-12F15 (OFF / BLE / Wi-Fi)', action: 'wireless' };
+        parent.add(knob);
+        interactables.push(knob);
+        const lbl = makeLabelMesh('OFF / BLE / WiFi', 3.0, 0.56, 26, '#ffffff', '#0284c7');
+        lbl.rotation.x = 0; lbl.rotation.y = -Math.PI / 2;
+        lbl.position.set(xWall - 0.04, y + 1.25, z);
+        parent.add(lbl);
+        // Internal switch housing
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 1.8), silverCanMat);
+        body.position.set(xWall + 0.65, y, z);
+        internals.add(body);
+        return knob;
+      }
+
+      // Underside component bodies on the inner face of the top lid (visible when lid opens!)
+      function addLidUnderBodies(topCoverGroup, swCoords, H, ipsX, ipsZ, knobCoords, padCoords, recCoord) {
+        const ug = new THREE.Group();
+        const swBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.65, metalness: 0.1 });
+        const lugMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4, metalness: 0.5 });
+        swCoords.forEach(([sx, sz]) => {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.8, 1.3), swBodyMat);
+          b.position.set(sx, H - 1.25, sz);
+          ug.add(b);
+          const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.45, 0.35), lugMat);
+          l1.position.set(sx - 0.3, H - 2.3, sz);
+          ug.add(l1);
+          const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.45, 0.35), lugMat);
+          l2.position.set(sx + 0.3, H - 2.3, sz);
+          ug.add(l2);
+        });
+        // IPS backside PCB
+        const ipsBack = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.25, 3.3), pcbBlueMat);
+        ipsBack.position.set(ipsX, H - 0.55, ipsZ);
+        ug.add(ipsBack);
+        // EC11 encoder bodies
+        knobCoords.forEach(([kx, kz]) => {
+          const eb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.2), silverCanMat);
+          eb.position.set(kx, H - 0.85, kz);
+          ug.add(eb);
+        });
+        // Pad switch undersides
+        padCoords.forEach(([px, pz]) => {
+          const pb = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.3), darkMetalMat);
+          pb.position.set(px, H - 0.65, pz);
+          ug.add(pb);
+        });
+        if (recCoord) {
+          const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.2, 16), darkMetalMat);
+          rb.position.set(recCoord[0], H - 0.95, recCoord[1]);
+          ug.add(rb);
+        }
+        topCoverGroup.add(ug);
+        return ug;
+      }
+
+      // Compute world-space point on hinged topCoverGroup (hinged at front edge Z = +D/2, Y = H)
+      function lidPoint(x, y, z, H, D, openAngle) {
+        const hy = H, hz = D / 2;
+        const dy = y - hy, dz = z - hz;
+        const cosA = Math.cos(openAngle), sinA = Math.sin(openAngle);
+        return [x, hy + dy * cosA - dz * sinA, hz + dy * sinA + dz * cosA];
+      }
+
+      // Detailed Internal Component Helpers
+      function addIntBox(parent, list, w, h, d, x, y, z, mat, label) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        if (label) { m.userData = { label }; list.push(m); }
+        parent.add(m);
+        return m;
+      }
+
+      function addIntCyl(parent, list, r, h, x, y, z, mat, label, rotZ) {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 18), mat);
+        m.position.set(x, y, z);
+        if (rotZ) m.rotation.z = rotZ;
+        if (label) { m.userData = { label }; list.push(m); }
+        parent.add(m);
+        return m;
+      }
+
+      function addCap(parent, list, r, h, x, y, z, label) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 18), capBlueMat);
+        body.userData = { label };
+        list.push(body);
+        g.add(body);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r * 0.88, 0.05, 18), silverCanMat);
+        top.position.y = h / 2 + 0.02;
+        g.add(top);
+        parent.add(g);
+      }
+
+      function addJstHeader(parent, list, pins, x, y, z, rotY, label) {
+        const w = Math.max(0.6, pins * 0.25);
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        if (rotY) g.rotation.y = rotY;
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(w, 0.45, 0.42), jstWhiteMat);
+        housing.userData = { label };
+        list.push(housing);
+        g.add(housing);
+        for (let i = 0; i < pins; i++) {
+          const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6), brassMat);
+          pin.position.set(-w / 2 + 0.14 + i * ((w - 0.28) / Math.max(1, pins - 1)), 0.15, 0);
+          g.add(pin);
+        }
+        parent.add(g);
+      }
+
+      function addDipIc(parent, list, w, h, d, pinsPerSide, x, y, z, label) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), icMat);
+        body.userData = { label };
+        list.push(body);
+        g.add(body);
+        // Pin rows
+        const pinGeo = new THREE.BoxGeometry(0.06, h * 0.9, 0.08);
+        for (let i = 0; i < pinsPerSide; i++) {
+          const px = -w / 2 + 0.12 + i * ((w - 0.24) / Math.max(1, pinsPerSide - 1));
+          const p1 = new THREE.Mesh(pinGeo, silverCanMat); p1.position.set(px, -h * 0.25, d / 2 + 0.03); g.add(p1);
+          const p2 = new THREE.Mesh(pinGeo, silverCanMat); p2.position.set(px, -h * 0.25, -d / 2 - 0.03); g.add(p2);
+        }
+        parent.add(g);
+      }
+
+      function addCableCurve(parent, list, pts, radius, color, label) {
+        const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, radius, 8, false),
+          new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.05 })
+        );
+        if (label) { tube.userData = { label }; list.push(tube); }
+        parent.add(tube);
+        return tube;
+      }
+
+      function buildHeatsink(parent, list, w, h, d, x, y, z, label) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.3, d), brushedAluMat);
+        base.position.y = h * 0.15;
+        base.userData = { label };
+        list.push(base);
+        g.add(base);
+        for (let i = -3; i <= 3; i++) {
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.7, d * 0.075), brushedAluMat);
+          fin.position.set(0, h * 0.65, i * (d * 0.14));
+          g.add(fin);
+        }
+        parent.add(g);
+      }
+
+      function buildRearPort(parent, plugsGroup, interactables, j, y, z, panelNote) {
+        const catColor = cableColors[j.cat] || 0x64748b;
+        const badgeBg = '#' + catColor.toString(16).padStart(6, '0');
+        const txtCol = j.cat === 'data' ? '#0f172a' : '#ffffff';
+
+        const rLbl = makeLabelMesh(j.short, 2.05, 0.6, 40, txtCol, badgeBg);
+        rLbl.rotation.x = 0; rLbl.rotation.y = Math.PI;
+        rLbl.position.set(j.x, y + 1.25, z - 0.05);
+        parent.add(rLbl);
+
+        if (j.type === 'jack63' || j.type === 'jack35') {
+          const rOut = j.type === 'jack63' ? 0.65 : 0.42;
+          const rIn = j.type === 'jack63' ? 0.34 : 0.2;
+          const washer = new THREE.Mesh(new THREE.CylinderGeometry(rOut * 1.18, rOut * 1.18, 0.08, 20), brushedAluMat);
+          washer.rotation.x = Math.PI / 2;
+          washer.position.set(j.x, y, z - 0.04);
+          parent.add(washer);
+          const nut = new THREE.Mesh(new THREE.CylinderGeometry(rOut, rOut, 0.3, 6), chromeMat);
+          nut.rotation.x = Math.PI / 2;
+          nut.position.set(j.x, y, z - 0.18);
+          nut.userData = { label: `${j.name} (${panelNote})` };
+          parent.add(nut);
+          interactables.push(nut);
+          const hole = new THREE.Mesh(new THREE.CylinderGeometry(rIn, rIn, 0.36, 16), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+          hole.rotation.x = Math.PI / 2;
+          hole.position.set(j.x, y, z - 0.22);
+          parent.add(hole);
+
+          const pg = new THREE.Group();
+          pg.position.set(j.x, y, z - 0.38);
+          const plugMat = new THREE.MeshStandardMaterial({ color: catColor, roughness: 0.62, metalness: 0.16 });
+          const headR = j.type === 'jack63' ? 0.9 : 0.55;
+          const hd = new THREE.Mesh(new THREE.CylinderGeometry(headR, headR, 0.66, 22), plugMat);
+          hd.rotation.x = Math.PI / 2;
+          hd.position.z = -0.33;
+          hd.userData = { label: `ケーブル: ${j.name}` };
+          pg.add(hd);
+          interactables.push(hd);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 2.3, 12), plugMat);
+          stem.position.set(0, -1.45, -0.45);
+          pg.add(stem);
+          const pTag = makeLabelMesh(j.short, 1.5, 0.48, 36, txtCol, badgeBg);
+          pTag.rotation.x = 0; pTag.rotation.y = Math.PI;
+          pTag.position.set(0, 0, -0.7);
+          pg.add(pTag);
+          plugsGroup.add(pg);
+          return null;
+        } else {
+          const portMat = new THREE.MeshStandardMaterial({ color: catColor, roughness: 0.55, metalness: 0.2 });
+          const port = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.52, 0.32), portMat);
+          port.position.set(j.x, y, z - 0.15);
+          port.userData = { label: j.name };
+          parent.add(port);
+          interactables.push(port);
+          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.36), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+          slot.position.set(j.x, y, z - 0.17);
+          parent.add(slot);
+          // Internal USB-C panel-mount connector body (eliminates floating internal wire gap)
+          const innerUsb = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.65, 0.9), icMat);
+          innerUsb.position.set(j.x, y, z + 0.45);
+          parent.add(innerUsb);
+
+          const pg = new THREE.Group();
+          const boot = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.62, 2.0), portMat);
+          boot.position.set(0, 0, -1.15);
+          boot.userData = { label: `USB-C ケーブル: ${j.name}` };
+          pg.add(boot);
+          interactables.push(boot);
+          const cbl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.0, 12), portMat);
+          cbl.rotation.x = Math.PI / 2;
+          cbl.position.set(0, 0, -3.5);
+          pg.add(cbl);
+          const cTag = makeLabelMesh(j.short, 1.8, 0.52, 36, txtCol, badgeBg);
+          cTag.rotation.x = -Math.PI / 2;
+          cTag.position.set(0, 0.34, -1.2);
+          pg.add(cTag);
+          pg.position.set(j.x, y, z - 0.1);
+          if (j.cat === 'power') { parent.add(pg); return pg; }
+          else { plugsGroup.add(pg); return null; }
+        }
+      }
+
+      // ============================================================
+      // MODEL A: v5.0 Final (215 x 145 x 58 mm) High-Fidelity
+      // ============================================================
+      function buildV5Model() {
+        const root = new THREE.Group();
+        const W = 21.5, H = 5.8, D = 14.5;
+        const interactables = [];
+        const swPlungers = [];
+        const swLedMats = [];
+        const perimeterLedMats = [];
+        const knobGroups = [];
+        const padLedMats = [];
+
+        const shellMat = new THREE.MeshStandardMaterial({
+          color: 0x2b3648, roughness: 0.74, metalness: 0.08, transparent: true, opacity: 1.0
+        });
+        const woodMat = new THREE.MeshStandardMaterial({
+          map: walnutTex, roughness: 0.62, metalness: 0.0, transparent: true, opacity: 1.0
+        });
+
+        const lidPivot = new THREE.Group();
+        lidPivot.position.set(0, H, D / 2);
+        root.add(lidPivot);
+        const topCoverGroup = new THREE.Group();
+        topCoverGroup.position.set(0, -H, -D / 2);
+        lidPivot.add(topCoverGroup);
+        const internals = new THREE.Group();
+        const intInteractables = [];
+        internals.visible = false;
+        root.add(internals);
+
+        // Rounded, beveled PETG bottom plate + hollow 4-wall enclosure + top rim frame
+        const botPlate = createRoundedPlate(W, D, 0.75, 0.26, 0.05, shellMat);
+        root.add(botPlate);
+        const wallShell = createRoundedHollowWall(W, D, 0.75, 0.45, H - 0.61, shellMat);
+        wallShell.position.y = 0.26;
+        root.add(wallShell);
+
+        // Bottom 1-screw Battery + microSD Hatch (84 x 46 mm at X=+46, Z=+35.5)
+        const hatch = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.08, 4.6), darkMetalMat);
+        hatch.position.set(4.6, -0.02, 3.55);
+        hatch.userData = { label: '底面 1本ネジ電池フタ (84×46mm：単三×6本＋microSD同時アクセス)' };
+        root.add(hatch);
+        interactables.push(hatch);
+        const hatchScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 16), brassMat);
+        hatchScrew.position.set(8.2, -0.06, 3.55);
+        hatchScrew.userData = { label: '電池フタ M3ローレットネジ (1本固定)' };
+        root.add(hatchScrew);
+        interactables.push(hatchScrew);
+
+        // Top PETG plate (3.5mm total: 1.5mm base + 2.0mm outer rim) with 2.0mm FLUSH recessed walnut plate (198 x 128 x 2.0 mm)
+        const topSub = createRoundedPlate(W, D, 0.75, 0.15, 0.02, shellMat);
+        topSub.position.y = H - 0.35;
+        topCoverGroup.add(topSub);
+        const topRim = createRoundedHollowWall(W, D, 0.75, 0.85, 0.2, shellMat);
+        topRim.position.y = H - 0.2;
+        topCoverGroup.add(topRim);
+
+        const walnutTop = createRoundedPlate(19.8, 12.8, 0.45, 0.2, 0.01, woodMat);
+        walnutTop.position.y = H - 0.2;
+        walnutTop.userData = { label: 'ウォルナット薄板 198×128×2.0mm（PETG天板2.0mm落とし込みツライチ埋込）' };
+        topCoverGroup.add(walnutTop);
+        interactables.push(walnutTop);
+
+        // Protective cover snap-lock pockets (X=±58mm, Y=43.5mm)
+        const pocketGeo = new THREE.BoxGeometry(2.2, 0.45, 0.12);
+        const pocketMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9, metalness: 0.0 });
+        [[-5.8, D / 2 + 0.05], [5.8, D / 2 + 0.05], [-5.8, -D / 2 - 0.05], [5.8, -D / 2 - 0.05]].forEach(([px, pz]) => {
+          const pk = new THREE.Mesh(pocketGeo, pocketMat);
+          pk.position.set(px, 4.35, pz);
+          root.add(pk);
+        });
+
+        // 4 Rubber feet
+        const footGeo = new THREE.CylinderGeometry(0.6, 0.68, 0.35, 20);
+        [[-7.8, -5.2], [7.8, -5.2], [-7.8, 5.2], [7.8, 5.2]].forEach(([fx, fz]) => {
+          const f = new THREE.Mesh(footGeo, rubberMat);
+          f.position.set(fx, -0.175, fz);
+          root.add(f);
+        });
+
+        // 4 Corner M3 countersunk socket screws
+        [[-9.55, -6.05], [9.55, -6.05], [-9.55, 6.05], [9.55, 6.05]].forEach(([sx, sz]) => {
+          const s = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 16), chromeMat);
+          s.position.set(sx, H + 0.11, sz);
+          topCoverGroup.add(s);
+          const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 6), icMat);
+          hex.position.set(sx, H + 0.12, sz);
+          topCoverGroup.add(hex);
+        });
+
+        // 2.0" IPS (-69.5, -42.0) with recessed smoke acrylic bezel
+        const bezel = createRoundedPlate(5.2, 3.4, 0.2, 0.16, 0.03, rubberMat);
+        bezel.position.set(-6.95, H + 0.08, -4.2);
+        topCoverGroup.add(bezel);
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 2.9), new THREE.MeshBasicMaterial({ map: ipsTex }));
+        screen.rotation.x = -Math.PI / 2;
+        screen.position.set(-6.95, H + 0.275, -4.2);
+        screen.userData = { label: '2.0" IPS (-69.5, -42.0) : クリックでチューナー切替', action: 'tuner' };
+        topCoverGroup.add(screen);
+        interactables.push(screen);
+
+        // Knurled EC11 Knobs x2
+        [
+          { x: -3.05, z: -4.2, name: 'EC11 Knob 1 (-30.5, -42.0)', idx: 0 },
+          { x: -0.85, z: -4.2, name: 'EC11 Knob 2 (-8.5, -42.0)', idx: 1 }
+        ].forEach((k) => {
+          const kg = buildKnurledKnob(k.x, H + 0.1, k.z, k.name, k.idx, 0xfacc15, interactables);
+          topCoverGroup.add(kg);
+          knobGroups.push(kg);
+        });
+
+        // 4 Kailh Choc low-profile switches + translucent caps + underglow
+        const padLabels = ['CH1', 'CH2', 'CH3', 'BANK'];
+        [2.0, 4.1, 6.2, 8.3].forEach((px, i) => {
+          const g = new THREE.Group();
+          g.position.set(px, H + 0.1, -4.2);
+          const swBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 1.5), rubberMat);
+          swBase.position.y = 0.1;
+          g.add(swBase);
+          const cap = new THREE.Mesh(
+            new THREE.BoxGeometry(1.62, 0.34, 1.62),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.1 })
+          );
+          cap.position.y = 0.36;
+          cap.userData = {
+            label: i < 3 ? `Kailh Choc PAD${i + 1} (CH${i + 1} Mute)` : 'Kailh Choc PAD4 (BANK ▲)',
+            action: i < 3 ? 'ch' : 'bank', idx: i
+          };
+          g.add(cap);
+          interactables.push(cap);
+          const lm = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.6 });
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.2), lm);
+          bar.position.set(0, 0.54, -0.46);
+          g.add(bar);
+          padLedMats.push(lm);
+          const lbl = makeLabelMesh(padLabels[i], 1.5, 0.45, 34, '#ffffff');
+          lbl.position.set(0, 0.55, 0.2);
+          g.add(lbl);
+          topCoverGroup.add(g);
+        });
+
+        const lrSlitMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.1 });
+        const lrSlit = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.95), lrSlitMat);
+        lrSlit.position.set(3.05, H + 0.13, -4.2);
+        topCoverGroup.add(lrSlit);
+
+        const brandBand = makeBrandBandMesh(5.6, 1.05, '#fef3c7');
+        brandBand.position.set(0, H + 0.13, -1.85);
+        topCoverGroup.add(brandBand);
+
+        // 8 Footswitches (flat 4x2)
+        const swX = [-8.1, -2.7, 2.7, 8.1];
+        const swZ = [0.2, 4.75];
+        let idx = 0;
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 4; c++) {
+            const g = buildFootswitch(swX[c], H + 0.1, swZ[r], idx++, 'v5.0', interactables, swPlungers, swLedMats, false);
+            topCoverGroup.add(g);
+          }
+        }
+
+        const v5SwList = [];
+        for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) v5SwList.push([swX[c], swZ[r]]);
+        addLidUnderBodies(topCoverGroup, v5SwList, H, -6.95, -4.2, [[-3.05, -4.2], [-0.85, -4.2]], [[2.0, -4.2], [4.1, -4.2], [6.2, -4.2], [8.3, -4.2]], null);
+
+        // Perimeter 24 WS2812B LEDs in recessed diffuser channel (Front 8 + Right 4 + Rear 8 + Left 4)
+        const pCoords = [];
+        for (let i = 0; i < 8; i++) pCoords.push({ x: -8.4 + i * (16.8 / 7), z: 6.84 });
+        for (let i = 0; i < 4; i++) pCoords.push({ x: 10.34, z: 4.5 - i * 3.0 });
+        for (let i = 0; i < 8; i++) pCoords.push({ x: 8.4 - i * (16.8 / 7), z: -6.84 });
+        for (let i = 0; i < 4; i++) pCoords.push({ x: -10.34, z: -4.5 + i * 3.0 });
+        pCoords.forEach((p) => {
+          const m = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.4 });
+          const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.08, 12), m);
+          dot.position.set(p.x, H + 0.09, p.z);
+          topCoverGroup.add(dot);
+          perimeterLedMats.push({ mat: m, x: p.x });
+        });
+
+        // Sides (v5.0 Final spec: Left Rear Power + Left Front Wireless, Right Rear REC)
+        const pwrRingMat = buildSideRoundSwitch(root, internals, interactables, -1, -W / 2, 2.9, -2.8, 0x38bdf8, 'POWER', '#0284c7', '左側面奥 電源丸SW (φ16.2 青リング)', 'power');
+        const wlKnob = buildSideWirelessSwitch(root, internals, interactables, -W / 2, 2.9, 2.4);
+        const recRingMat = buildSideRoundSwitch(root, internals, interactables, 1, W / 2, 2.9, -2.8, 0xef4444, 'REC', '#dc2626', '右側面奥 REC丸SW (φ16.2 赤リング)', 'rec');
+
+        // Rear Jacks (v5.0 Final exact coordinates)
+        const rearV5 = [
+          { x: -8.2, type: 'jack63', cat: 'in', short: 'IN 1', name: 'IN 1 (ギター/メイン入力 X=-82)' },
+          { x: -6.5, type: 'jack63', cat: 'in', short: 'IN 2', name: 'IN 2 (ベース/ステレオR入力 X=-65)' },
+          { x: -4.8, type: 'jack63', cat: 'in', short: 'IN 3', name: 'IN 3 (シンセ/補助入力 X=-48)' },
+          { x: -2.6, type: 'jack63', cat: 'out', short: 'OUT L', name: 'OUT L (メイン出力 L)' },
+          { x: -0.8, type: 'jack63', cat: 'out', short: 'OUT R', name: 'OUT R (メイン出力 R)' },
+          { x: 0.8, type: 'jack35', cat: 'phones', short: 'HP', name: 'PHONES (ヘッドホン 3.5mm)' },
+          { x: 3.6, type: 'jack63', cat: 'ctrl', short: 'EXP', name: 'EXP (エクスプレッションペダル)' },
+          { x: 5.4, type: 'jack63', cat: 'ctrl', short: 'FS', name: 'FS (外部フットスイッチ)' },
+          { x: 8.4, type: 'usbc', cat: 'power', short: '5V PWR', name: 'USB-C 5V 給電専用' }
+        ];
+        const plugsGroup = new THREE.Group();
+        plugsGroup.visible = state.showPlugs;
+        root.add(plugsGroup);
+        let extPlug = null;
+        rearV5.forEach((j) => {
+          const p = buildRearPort(root, plugsGroup, interactables, j, 2.4, -D / 2, 'v5.0 Final');
+          if (p) extPlug = p;
+        });
+
+        // ============================================================
+        // HIGH-FIDELITY INTERNALS (v5.0 Final)
+        // ============================================================
+        // 1. 2x Aluminum square pipes (10x10x1.5mm, L=205mm) + saddle + gussets
+        [2.5, -1.8].forEach((pz) => {
+          addIntBox(internals, intInteractables, 20.5, 1.0, 1.0, 0, 4.9, pz, brushedAluMat, `アルミ角パイプ 10×10×1.5mm (Z=${pz * 10}mm・800N補強桁)`);
+        });
+        addIntBox(internals, intInteractables, 0.9, 0.65, 1.2, 0, 4.1, 2.5, darkMetalMat, '中央受け柱サドル (X=0, Z=+25mm)');
+        [[-9.9, 2.5], [9.9, 2.5], [-9.9, -1.8], [9.9, -1.8]].forEach(([gx, gz]) => {
+          addIntBox(internals, intInteractables, 0.7, 1.2, 1.1, gx, 3.85, gz, darkMetalMat, '左右側壁 荷重受けガセット');
+        });
+
+        // 2. Central Divider + Left Copper Foil Shield (寺岡 No.831S)
+        addIntBox(internals, intInteractables, 0.3, 3.55, 11.4, 0, 2.04, 1.1, darkMetalMat, '中央隔壁 (X=0mm・背面22mm配線開放チャンネル)');
+        addIntBox(internals, intInteractables, 0.05, 3.5, 11.3, -0.18, 2.04, 1.1, copperMat, '左アナログ限定 銅箔シールド (寺岡 No.831S)');
+        addIntBox(internals, intInteractables, 0.05, 3.6, 13.4, -W / 2 + 0.48, 2.1, 0, copperMat, '左内壁 銅箔シールド (DGND 1点接地)');
+
+        // 3. Board 1 (95x95mm with silkscreen PCB texture)
+        const b1Y = 0.72;
+        const b1Mat = new THREE.MeshStandardMaterial({ map: b1Tex, roughness: 0.6, metalness: 0.1 });
+        addIntBox(internals, intInteractables, 9.5, 0.16, 9.5, -5.2, b1Y, 0.4, b1Mat, 'Board 1 (95×95mm 左アナログ3ch＋RP2040統合PCB)');
+        // RP2040-Zero with USB-C metal shell & RP2040 QFN chip
+        addIntBox(internals, intInteractables, 1.8, 0.24, 2.35, -1.5, b1Y + 0.2, -2.5, pcbBlueMat, 'Waveshare RP2040-Zero (Board 1右端・I2S 30mm内完結)');
+        addIntBox(internals, intInteractables, 0.9, 0.32, 0.75, -1.5, b1Y + 0.38, -3.55, silverCanMat, 'RP2040-Zero USB-C ポート');
+        addIntBox(internals, intInteractables, 0.65, 0.14, 0.65, -1.5, b1Y + 0.36, -2.2, icMat, 'RP2040 MCU (PIO0 12.288MHz + UAC1 + HID)');
+        // 12.288MHz XO + PCM1808 x2 + AE-PCM5102A
+        addIntBox(internals, intInteractables, 0.55, 0.18, 0.38, -2.9, b1Y + 0.18, -2.8, silverCanMat, '12.288 MHz 水晶発振器 (0.0ppm)');
+        addIntBox(internals, intInteractables, 2.0, 0.24, 1.5, -3.9, b1Y + 0.2, -1.2, pcbPurpleMat, 'PCM1808 ADC #1 (CH1/CH2 24bit/48kHz)');
+        addIntBox(internals, intInteractables, 2.0, 0.24, 1.5, -3.9, b1Y + 0.2, 0.9, pcbPurpleMat, 'PCM1808 ADC #2 (CH3 24bit/48kHz)');
+        addIntBox(internals, intInteractables, 2.4, 0.24, 1.6, -3.9, b1Y + 0.2, -3.2, pcbBlueMat, 'AE-PCM5102A DAC (3V3_A・低遅延FLT=High)');
+        // Relays 941H-2C-5D x2
+        addIntBox(internals, intInteractables, 1.25, 0.95, 0.75, -8.3, b1Y + 0.56, -2.8, relayMat, 'RLY1: 941H-2C-5D (CH1→OUT L トゥルーバイパス)');
+        addIntBox(internals, intInteractables, 1.25, 0.95, 0.75, -6.7, b1Y + 0.56, -2.8, relayMat, 'RLY2: 941H-2C-5D (CH2→OUT R トゥルーバイパス)');
+        // B0509S-2WR3 + TA4805S + NJM2845-33 + Film/Electrolytic Caps + DIP Op-Amps
+        addIntBox(internals, intInteractables, 1.95, 1.0, 0.72, -8.2, b1Y + 0.58, 3.6, icMat, 'B0509S-2WR3 (固定絶縁 5V→9V DC-DC・トリマ無し)');
+        addIntBox(internals, intInteractables, 1.0, 1.3, 0.42, -6.2, b1Y + 0.72, 3.6, brushedAluMat, 'TA4805S (5.00V 超低ノイズLDO / 5V_A)');
+        addIntBox(internals, intInteractables, 0.65, 0.6, 0.45, -4.8, b1Y + 0.38, 3.6, icMat, 'NJM2845DL1-33 (3.30V LDO / 3V3_A)');
+        addDipIc(internals, intInteractables, 1.0, 0.34, 0.72, 4, -7.8, b1Y + 0.26, 0.2, 'MCP6022-I/P #1 (Hi-Z 1.05MΩ バッファ CH1/2)');
+        addDipIc(internals, intInteractables, 1.0, 0.34, 0.72, 4, -7.8, b1Y + 0.26, 1.5, 'MCP6022-I/P #2 (CH3バッファ＋VREF_2V5)');
+        addDipIc(internals, intInteractables, 1.0, 0.34, 0.72, 4, -6.0, b1Y + 0.26, -1.2, 'NJM4556AD (ヘッドホンアンプ 1/2分圧無歪み)');
+        [-1.0, 0.0, 1.0].forEach((tz, i) => {
+          addIntBox(internals, intInteractables, 0.46, 0.35, 0.65, -9.1, b1Y + 0.25, tz, relayMat, `TLP222A フォトMOS (-15.1dB シャントPAD CH${i + 1})`);
+          addIntBox(internals, intInteractables, 0.5, 0.45, 0.26, -8.4, b1Y + 0.3, tz, filmYellowMat, `0.1µF/50V フィルムコンデンサ (CH${i + 1} AC結合)`);
+        });
+        addCap(internals, intInteractables, 0.32, 0.85, -5.6, b1Y + 0.5, 2.2, '220µF/16V 出力結合電解コンデンサ');
+        addCap(internals, intInteractables, 0.32, 0.85, -4.8, b1Y + 0.5, 2.2, '220µF/16V 出力結合電解コンデンサ');
+        addJstHeader(internals, intInteractables, 6, -2.2, b1Y + 0.3, -4.0, 0, 'W9-PWR 6P JST-XH コネクタ (Board 2 ⇔ Board 1)');
+
+        // Board 1 corner M3 standoffs (4x)
+        [[-9.5, -3.9], [-0.9, -3.9], [-9.5, 4.7], [-0.9, 4.7]].forEach(([bx, bz]) => {
+          addIntCyl(internals, intInteractables, 0.2, 0.52, bx, 0.48, bz, brassMat, 'Board 1 固定 M3一体ボス＋M3×6ネジ');
+        });
+
+        // 4. Board 2 (95x68mm shifted Z=-2.3 for 2mm clearance from battery box Z=+1.3..+5.8)
+        const b2Y = 0.72;
+        const b2Mat = new THREE.MeshStandardMaterial({ map: b2V5Tex, roughness: 0.6, metalness: 0.1 });
+        addIntBox(internals, intInteractables, 9.5, 0.16, 6.8, 5.2, b2Y, -2.3, b2Mat, 'Board 2 (95×68mm 右デジタル＋無瞬断UPS統合PCB)');
+        // Board 2 corner M3 standoffs (4x)
+        [[0.9, -5.3], [9.5, -5.3], [0.9, 0.7], [9.5, 0.7]].forEach(([bx, bz]) => {
+          addIntCyl(internals, intInteractables, 0.2, 0.52, bx, 0.48, bz, brassMat, 'Board 2 固定 M3一体ボス＋M3×6ネジ');
+        });
+        // Antenna Keep-Out 30x20mm visual zone directly under Pi Zero 2 W antenna
+        addIntBox(internals, intInteractables, 3.0, 0.04, 2.0, 5.2, b2Y + 0.1, -4.4, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45 }), 'Pi Zero 2 W アンテナ直下 30×20mm 銅箔・部品禁止エリア (KEEP-OUT)');
+        addDipIc(internals, intInteractables, 3.5, 0.36, 0.82, 14, 3.4, b2Y + 0.26, -0.5, 'MCP23017 #1 (0x20: SW1-8 / PAD1-4 / REC / 無線SW)');
+        addDipIc(internals, intInteractables, 1.9, 0.32, 0.72, 7, 2.4, b2Y + 0.24, -2.0, 'SN74AHCT125N (3.3V→5V WS2812B レベル変換)');
+        // Complete JST-XH Headers (W1-W7 + W9-PWR) on Board 2
+        addJstHeader(internals, intInteractables, 10, 2.2, b2Y + 0.3, 0.75, 0, 'W1: 10P JST-XH (SW1〜SW8)');
+        addJstHeader(internals, intInteractables, 6, 4.6, b2Y + 0.3, 0.75, 0, 'W2: 6P JST-XH (Kailh Choc×4)');
+        addJstHeader(internals, intInteractables, 8, 6.6, b2Y + 0.3, 0.75, 0, 'W3/W4: 8P JST-XH (EC11 / IPS)');
+        addJstHeader(internals, intInteractables, 4, 2.4, b2Y + 0.3, -2.8, 0, 'W5: 4P JST-XH (WS2812B 37球)');
+        addJstHeader(internals, intInteractables, 3, 1.3, b2Y + 0.3, -0.5, Math.PI / 2, 'W6: 3P JST-XH (左側面無線SW)');
+        addJstHeader(internals, intInteractables, 4, 9.2, b2Y + 0.3, -2.2, Math.PI / 2, 'W7: 4P JST-XH (右側面REC SW)');
+        addJstHeader(internals, intInteractables, 6, 7.2, b2Y + 0.3, -5.2, 0, 'W9-PWR: 6P JST-XH (Board 2 ⇔ Board 1)');
+        // UPS Section with SB540 + shielded inductor + LTC4412 + caps
+        addIntBox(internals, intInteractables, 1.9, 0.55, 1.9, 8.2, b2Y + 0.35, -0.8, pcbGreenMat, '降圧DC-DC (TPS54302 4.85V固定調整済)');
+        addIntBox(internals, intInteractables, 0.72, 0.45, 0.72, 8.2, b2Y + 0.78, -0.8, darkMetalMat, 'シールドインダクタ (降圧DC-DC)');
+        addIntCyl(internals, intInteractables, 0.24, 0.85, 8.2, b2Y + 0.3, -2.0, icMat, 'SB540 逆接保護ショットキーダイオード (40V/5A)', Math.PI / 2);
+        addIntBox(internals, intInteractables, 0.85, 0.26, 0.85, 8.2, b2Y + 0.21, -2.8, pcbPurpleMat, 'LTC4412ES6＋MTP4835I3×2 (<20µs 無瞬断パワーMUX)');
+        addCap(internals, intInteractables, 0.42, 1.0, 8.9, b2Y + 0.58, -4.1, '470µF/16V 低ESR電解C (5V_D / スターGND基点)');
+        addCap(internals, intInteractables, 0.34, 0.8, 7.8, b2Y + 0.48, -4.1, '220µF/16V 低ESR電解C (VBAT_4V85)');
+
+        // 5. Raspberry Pi Zero 2 W (Elevated Y=30mm, metallic RF shield + finned heatsink + 40pin header)
+        const piY = 3.0;
+        addIntBox(internals, intInteractables, 6.5, 0.16, 3.0, 4.8, piY, -2.4, pcbGreenMat, 'Raspberry Pi Zero 2 W (高架 Y=30mm / アンテナ背面向き)');
+        buildHeatsink(internals, intInteractables, 1.4, 0.6, 1.4, 4.5, piY + 0.08, -2.3, 'アルミヒートシンク 14×14×6mm (RP3A0-AU 連続70℃未満)');
+        addIntBox(internals, intInteractables, 0.95, 0.22, 0.95, 6.4, piY + 0.19, -2.8, silverCanMat, 'SYN43436 Wi-Fi/BLE RF シールド缶 (アンテナ背面向き)');
+        addIntBox(internals, intInteractables, 5.1, 0.45, 0.52, 4.8, piY - 0.3, -1.25, icMat, '40ピンGPIOヘッダ (Board 2直結)');
+        // 2x Rear Nylon POM + 2x Front Brass spacers
+        [[2.0, -3.55, nylonMat, 'M2.5×22mm ナイロン(POM)スペーサー (アンテナ側・RF減衰防止)'],
+         [7.6, -3.55, nylonMat, 'M2.5×22mm ナイロン(POM)スペーサー (アンテナ側・RF減衰防止)'],
+         [2.0, -1.25, brassMat, 'M2.5×22mm 真鍮スペーサー (手前側)'],
+         [7.6, -1.25, brassMat, 'M2.5×22mm 真鍮スペーサー (手前側)']].forEach(([sx, sz, smat, slbl]) => {
+          addIntCyl(internals, intInteractables, 0.22, 2.2, sx, 1.85, sz, smat, slbl);
+        });
+
+        // 6. Battery Compartment (BH-363-1B with 6 wrapped AA cells) + microSD Extension Slot + SD Card
+        const batGroup = new THREE.Group();
+        batGroup.position.set(3.8, 1.65, 3.55);
+        const batCase = new THREE.Mesh(
+          new THREE.BoxGeometry(5.8, 2.8, 4.5),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, transparent: true, opacity: 0.42, roughness: 0.7 })
+        );
+        batCase.userData = { label: '単三×6本電池ボックス BH-363-1B (58×45×28mm・横置き)' };
+        intInteractables.push(batCase);
+        batGroup.add(batCase);
+        const aaWrapMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.2 });
+        const aaBandMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6, metalness: 0.05 });
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 3; c++) {
+            const cy = r === 0 ? -0.68 : 0.68;
+            const cz = -1.4 + c * 1.4;
+            const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 4.9, 16), aaWrapMat);
+            cell.rotation.z = Math.PI / 2; cell.position.set(0, cy, cz); batGroup.add(cell);
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 1.5, 16), aaBandMat);
+            band.rotation.z = Math.PI / 2; band.position.set(-0.4, cy, cz); batGroup.add(band);
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.22, 12), brassMat);
+            cap.rotation.z = Math.PI / 2; cap.position.set((c % 2 === 0 ? 2.55 : -2.55), cy, cz); batGroup.add(cap);
+          }
+        }
+        internals.add(batGroup);
+
+        addIntBox(internals, intInteractables, 1.5, 0.35, 1.8, 7.9, 0.72, 3.55, silverCanMat, 'microSD 延長スロット (+79.0, +35.5 / 電池フタ内同居)');
+        addIntBox(internals, intInteractables, 1.1, 0.14, 1.4, 7.9, 0.74, 4.1, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), '64GB microSD カード (Pi OS Lite RO + /data ext4)');
+        addCableCurve(internals, intInteractables, [[7.9, 0.9, 2.7], [7.8, 1.5, 0.8], [7.5, 2.6, -1.0], [7.2, 3.0, -2.0]], 0.14, 0xf59e0b, '150mm microSD フラットFPC (隔壁跨ぎゼロ直結)');
+
+        // 7. Complete Internal Wire Harnesses (W1-W8, W9-PWR, OTG, Audio x6, EXP/FS, 006P Battery Snap)
+        addCableCurve(internals, intInteractables, [[3.4, 3.0, -3.9], [1.4, 3.1, -5.2], [-0.4, 2.1, -5.0], [-1.5, 1.1, -3.7]], 0.14, 0x0f172a, 'ショート USB OTG ケーブル (150mm: Pi Zero 2 W ⇔ RP2040-Zero)');
+        addCableCurve(internals, intInteractables, [[7.2, 1.0, -5.0], [2.0, 1.1, -5.8], [-2.5, 1.1, -5.8], [-2.2, 1.0, -4.0]], 0.12, 0xef4444, 'W9-PWR 電源・制御ハーネス (背面開放チャンネル経由)');
+        // Dynamic end-to-end connected harnesses between Board 2 and Top Lid (both closed & clamshell-open slack loops!)
+        const lidWiresClosed = new THREE.Group();
+        const lidWiresOpen = new THREE.Group();
+        internals.add(lidWiresClosed);
+        internals.add(lidWiresOpen);
+        const openRadV5 = 1.65; // ~95 deg clamshell open toward front
+        function addV5LidWire(startPt, lidEndLocal, midClosed, color, radius, label) {
+          addCableCurve(lidWiresClosed, intInteractables, [startPt, midClosed, lidEndLocal], radius, color, label);
+          const openEnd = lidPoint(lidEndLocal[0], lidEndLocal[1], lidEndLocal[2], H, D, openRadV5);
+          const midOpen = [
+            (startPt[0] + openEnd[0]) * 0.5,
+            Math.max(startPt[1], openEnd[1] * 0.45) + 1.8,
+            Math.max(startPt[2], D / 2 - 1.2)
+          ];
+          addCableCurve(lidWiresOpen, intInteractables, [startPt, midOpen, openEnd], radius, color, label + '（長めサービスループ接続済）');
+        }
+        // Connect W1 to all 8 footswitches (daisy-chained on lid + trunk to Board 2)
+        v5SwList.forEach(([sx, sz], i) => {
+          addV5LidWire([2.2, 1.1, 1.05], [sx, H - 2.25, sz], [(2.2 + sx) * 0.5, 2.8, (1.05 + sz) * 0.5], i < 4 ? 0x60a5fa : 0x3b82f6, 0.075, `W1: SW${i + 1} 接続線 (JST-XH 10P ⇔ SW${i + 1}端子)`);
+        });
+        // W2 (Kailh Choc x4)
+        [2.0, 4.1, 6.2, 8.3].forEach((px, i) => {
+          addV5LidWire([4.6, 1.1, 1.05], [px, H - 0.85, -4.2], [(4.6 + px) * 0.5, 3.1, -1.2], 0x34d399, 0.07, `W2: PAD${i + 1} 接続線 (JST-XH 6P ⇔ Kailh Choc)`);
+        });
+        // W3 (EC11 x2)
+        [[-3.05, -4.2], [-0.85, -4.2]].forEach(([kx, kz], i) => {
+          addV5LidWire([6.2, 1.1, 1.05], [kx, H - 1.1, kz], [1.6, 3.4, -1.8], 0xfbbf24, 0.08, `W3: EC11 Knob ${i + 1} 接続線 (JST-XH 8P)`);
+        });
+        // W4 (IPS 8-wire SPI)
+        addV5LidWire([6.8, 1.1, 1.05], [-6.95, H - 0.65, -4.2], [0.5, 3.7, -2.2], 0xc084fc, 0.11, 'W4: 2.0" IPS SPI 8芯束 (JST-XH 8P ⇔ IPS裏面)');
+        // W5 (WS2812B 37-LED chain)
+        addV5LidWire([2.4, 1.1, -2.8], [-8.4, H - 0.35, -6.84], [-2.0, 3.6, -5.0], 0xfacc15, 0.09, 'W5: WS2812B 37球電源・データ線 (JST-XH 4P ⇔ 外周LED入口)');
+        // W6 (Board 2 -> Left Front Wireless 3-way SW across divider)
+        addCableCurve(internals, intInteractables, [[1.8, 1.2, 0.2], [0.0, 4.0, 1.6], [-5.2, 3.4, 2.2], [-W / 2 + 1.0, 2.9, 2.4]], 0.09, 0x38bdf8, 'W6: JST-XH 3P (Board 2 ⇔ 左側面 無線3段SW・隔壁上跨ぎ)');
+        // W7 (Board 2 -> Right Rear REC SW)
+        addCableCurve(internals, intInteractables, [[7.6, 1.1, -1.4], [9.0, 2.0, -2.2], [W / 2 - 1.1, 2.9, -2.8]], 0.09, 0xf87171, 'W7: JST-XH 4P (Board 2 ⇔ 右側面奥 REC丸SW)');
+        // W8 (Thick AWG18 Power Bundle: Battery/USB-C <-> Left Rear Power SW <-> Board 2 UPS via rear channel)
+        addCableCurve(internals, intInteractables, [[8.4, 2.4, -D / 2 + 0.9], [6.0, 1.6, -6.2], [-4.0, 1.8, -6.2], [-W / 2 + 1.1, 2.9, -2.8]], 0.14, 0xdc2626, 'W8: AWG18 電源線 (背面USB-C内部端子 ⇔ 左側面奥 電源丸SW)');
+        addCableCurve(internals, intInteractables, [[8.2, 1.3, -1.8], [5.0, 1.2, -5.6], [-4.5, 1.5, -5.6], [-W / 2 + 1.1, 2.7, -2.8]], 0.13, 0x1e293b, 'W8: AWG18 電池戻し線 (左電源SW ⇔ Board 2 降圧VIN)');
+        // 006P Battery Snap Red/Black -> Board 2 UPS
+        addCableCurve(internals, intInteractables, [[6.4, 2.1, 3.0], [7.6, 1.5, 1.4], [8.2, 1.1, -0.4]], 0.11, 0xef4444, '006Pスナップ 電池プラス線 (BH-363-1B → RXEF250)');
+        addCableCurve(internals, intInteractables, [[6.4, 1.8, 3.2], [7.2, 1.2, 1.4], [7.8, 1.0, -0.4]], 0.11, 0x0f172a, '006Pスナップ 電池マイナス線 (→ DGND)');
+        // Rear EXP & FS internal jack bodies & signal wires
+        addIntBox(internals, intInteractables, 1.1, 1.1, 1.6, 3.6, 2.4, -D / 2 + 1.05, icMat, '背面 EXP ジャック内部ボディ');
+        addCableCurve(internals, intInteractables, [[3.6, 2.2, -D / 2 + 1.8], [1.2, 1.6, -5.4], [-1.5, 1.0, -3.2]], 0.08, 0x06b6d4, 'EXP ペダル線 (→ RP2040 GP26 ADC0)');
+        addIntBox(internals, intInteractables, 1.1, 1.1, 1.6, 5.4, 2.4, -D / 2 + 1.05, icMat, '背面 FS ジャック内部ボディ');
+        addCableCurve(internals, intInteractables, [[5.4, 2.2, -D / 2 + 1.8], [5.4, 1.8, -4.4], [4.8, 1.2, -3.0]], 0.08, 0x22d3ee, 'FS 外部スイッチ線 (→ Pi GPIO 7/12)');
+        // 6x Rear Audio Jack Bodies + Shielded Audio Wires
+        [-8.2, -6.5, -4.8, -2.6, -0.8, 0.8].forEach((jx, i) => {
+          addIntBox(internals, intInteractables, 1.1, 1.1, 1.6, jx, 2.4, -D / 2 + 1.05, icMat, `背面オーディオジャック内部ボディ #${i + 1}`);
+          addCableCurve(internals, intInteractables, [[jx, 2.1, -D / 2 + 1.8], [Math.min(-0.6, jx * 0.9), 1.4, -5.3], [Math.min(-1.8, jx * 0.85), 0.95, -3.4]], 0.08, i < 3 ? 0x3b82f6 : (i < 5 ? 0x10b981 : 0x9333ea), '1芯シールドオーディオ線 (背面開放チャンネル経由・AGND片側接地)');
+        });
+
+        // Ultra-compact 1-piece PETG Protective Cover for v5.0 (220 x 150 x 30 mm, fits 220mm printer bed!)
+        const coverObj = buildCompactCover(W, H, D, 0.75, 2.15, 5.8, 'v5.0 保護カバー (220×150×36mm・SW頂点クリアランス確保・スナップロック付)', 1.45);
+        root.add(coverObj.group);
+        interactables.push(coverObj.roof);
+
+        return {
+          root, W, H, D, interactables, intInteractables, swPlungers, swLedMats, perimeterLedMats,
+          knobGroups, padLedMats, lrSlitMat, pwrRingMat, recRingMat, wlKnob,
+          plugsGroup, extPlug, internals, topCoverGroup, coverObj,
+          setViewMode: (xray, openTop) => {
+            shellMat.opacity = xray ? 0.15 : 1.0;
+            woodMat.opacity = xray ? 0.22 : 1.0;
+            shellMat.depthWrite = !xray;
+            woodMat.depthWrite = !xray;
+            lidPivot.rotation.x = openTop ? openRadV5 : 0;
+            topCoverGroup.visible = true;
+            internals.visible = xray || openTop;
+            lidWiresClosed.visible = !openTop;
+            lidWiresOpen.visible = openTop;
+          },
+          updateControls: () => {
+            pwrRingMat.emissiveIntensity = state.powerOn ? 2.2 : 0.0;
+            recRingMat.emissiveIntensity = (state.powerOn && state.recMode === 'rec') ? 2.4 : (state.powerOn ? 0.25 : 0.0);
+            wlKnob.position.z = 2.0 + state.wirelessIdx * 0.4;
+            lrSlitMat.emissiveIntensity = (state.powerOn && state.bankIndex === 2) ? 2.2 : 0.08;
+            perimeterLedMats.forEach(({ mat, x }) => {
+              if (!state.powerOn) {
+                mat.color.setHex(0x1e293b); mat.emissive.setHex(0x000000); mat.emissiveIntensity = 0;
+              } else if (state.tunerOn) {
+                const c = state.tunerCents;
+                if (Math.abs(c) <= 3) { mat.color.setHex(0x22c55e); mat.emissive.setHex(0x22c55e); mat.emissiveIntensity = 2.0; }
+                else if (c < -3 && x < -0.5) { mat.color.setHex(0xf97316); mat.emissive.setHex(0xf97316); mat.emissiveIntensity = 2.0; }
+                else if (c > 3 && x > 0.5) { mat.color.setHex(0xf97316); mat.emissive.setHex(0xf97316); mat.emissiveIntensity = 2.0; }
+                else { mat.color.setHex(0x334155); mat.emissive.setHex(0x000000); mat.emissiveIntensity = 0.0; }
+              } else if (Math.abs(state.tunerCents) > 3) {
+                // Ambient Pitch Drift (subtle orange shift on left or right 4 corner LEDs)
+                if (state.tunerCents < -3 && x < -6.5) { mat.color.setHex(0xf97316); mat.emissive.setHex(0xf97316); mat.emissiveIntensity = 1.8; }
+                else if (state.tunerCents > 3 && x > 6.5) { mat.color.setHex(0xf97316); mat.emissive.setHex(0xf97316); mat.emissiveIntensity = 1.8; }
+                else { mat.color.setHex(0xfacc15); mat.emissive.setHex(0xfacc15); mat.emissiveIntensity = 1.1; }
+              } else {
+                mat.color.setHex(0xfacc15); mat.emissive.setHex(0xfacc15); mat.emissiveIntensity = 1.2;
+              }
+            });
+          }
+        };
+      }
+
+      // ============================================================
+      // MODEL B: v6.0 Revised (250 x 165 x 70 mm) High-Fidelity
+      // ============================================================
+      function buildV6Model() {
+        const root = new THREE.Group();
+        const W = 25.0, H = 7.0, D = 16.5;
+        const interactables = [];
+        const swPlungers = [];
+        const swLedMats = [];
+        const knobGroups = [];
+        const padLedMats = [];
+        const upperSwGroups = [];
+
+        const shellMat = new THREE.MeshStandardMaterial({
+          color: 0x334155, metalness: 0.3, roughness: 0.58, transparent: true, opacity: 1.0
+        });
+        const aluSubMat = new THREE.MeshStandardMaterial({
+          color: 0xb8c5d6, metalness: 0.38, roughness: 0.48, transparent: true, opacity: 1.0
+        });
+        const woodMat = new THREE.MeshStandardMaterial({
+          map: walnutTex, roughness: 0.64, metalness: 0.0, transparent: true, opacity: 1.0
+        });
+
+        const lidPivot = new THREE.Group();
+        lidPivot.position.set(0, H, D / 2);
+        root.add(lidPivot);
+        const topCoverGroup = new THREE.Group();
+        topCoverGroup.position.set(0, -H, -D / 2);
+        lidPivot.add(topCoverGroup);
+        const internals = new THREE.Group();
+        const intInteractables = [];
+        internals.visible = false;
+        root.add(internals);
+
+        // Rounded anodized aluminum hollow enclosure + chamfered 2.0mm A5052 sub-plate + 3.0mm Walnut top
+        const botPlate = createRoundedPlate(W, D, 0.85, 0.25, 0.05, shellMat);
+        root.add(botPlate);
+        const wallShell = createRoundedHollowWall(W, D, 0.85, 0.35, H - 0.75, shellMat);
+        wallShell.position.y = 0.25;
+        root.add(wallShell);
+
+        const aluPlate = createRoundedPlate(W + 0.06, D + 0.06, 0.85, 0.2, 0.03, aluSubMat);
+        aluPlate.position.y = H - 0.5;
+        aluPlate.userData = { label: '2.0mm A5052 アルミ裏打ち補強板（800N踏力受け）' };
+        topCoverGroup.add(aluPlate);
+        interactables.push(aluPlate);
+
+        const woodPlate = createRoundedPlate(W - 0.14, D - 0.14, 0.78, 0.3, 0.05, woodMat);
+        woodPlate.position.y = H - 0.28;
+        woodPlate.userData = { label: '3.0mm ウォルナット木製天板（アルミ裏打ち）' };
+        topCoverGroup.add(woodPlate);
+        interactables.push(woodPlate);
+
+        // Optional Step Riser & Roll Bar (OFF by default)
+        const riserGroup = new THREE.Group();
+        const rAlu = createRoundedPlate(W - 0.8, 3.6, 0.3, 0.52, 0.03, aluSubMat);
+        rAlu.position.set(0, H + 0.06, 0.4);
+        riserGroup.add(rAlu);
+        const rWood = createRoundedPlate(W - 0.9, 3.5, 0.28, 0.25, 0.03, woodMat);
+        rWood.position.set(0, H + 0.6, 0.4);
+        riserGroup.add(rWood);
+        riserGroup.visible = false;
+        topCoverGroup.add(riserGroup);
+
+        const rollBarGroup = new THREE.Group();
+        const postGeo = new THREE.CylinderGeometry(0.24, 0.24, 2.6, 16);
+        [-10.8, 10.8].forEach((bx) => {
+          const p = new THREE.Mesh(postGeo, brushedAluMat);
+          p.position.set(bx, H + 1.35, -2.4);
+          rollBarGroup.add(p);
+        });
+        const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 21.6, 16), brushedAluMat);
+        cb.rotation.z = Math.PI / 2;
+        cb.position.set(0, H + 2.65, -2.4);
+        rollBarGroup.add(cb);
+        rollBarGroup.visible = false;
+        topCoverGroup.add(rollBarGroup);
+
+        const footGeo = new THREE.CylinderGeometry(0.65, 0.72, 0.35, 20);
+        [[-10.2, -6.4], [10.2, -6.4], [-10.2, 6.4], [10.2, 6.4], [0, 2.5]].forEach(([fx, fz]) => {
+          const f = new THREE.Mesh(footGeo, rubberMat);
+          f.position.set(fx, -0.175, fz);
+          root.add(f);
+        });
+
+        // v6.0 Redesigned Top 6x M3 Countersunk Screws (4 corners ±116,±73.5 + front/rear center 0,±73.5, clear of rubber feet & internals)
+        [[-11.6, -7.35], [11.6, -7.35], [-11.6, 7.35], [11.6, 7.35], [0, -7.35], [0, 7.35]].forEach(([sx, sz], i) => {
+          const s = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 16), chromeMat);
+          s.position.set(sx, H + 0.05, sz);
+          s.userData = { label: `天板固定 M3×10 皿ネジ #${i + 1} (X=${sx * 10}, Z=${sz * 10}mm・内壁フランジ締結)` };
+          topCoverGroup.add(s);
+          interactables.push(s);
+          const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.07, 6), icMat);
+          hex.position.set(sx, H + 0.06, sz);
+          topCoverGroup.add(hex);
+          // Internal M3 corner/mid mounting boss on shell wall
+          addIntCyl(internals, intInteractables, 0.42, 6.2, sx, 3.3, sz, brassMat, `天板/底板共用 M3 締結ボス #${i + 1} (ゴム足と非干渉)`);
+          const bs = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 16), chromeMat);
+          bs.position.set(sx, -0.02, sz);
+          root.add(bs);
+        });
+
+        // v6.0 Bilateral + Rear Ventilation Slits (ALL placed below Y=5.55 so ZERO overlap with protective cover skirt Y=5.9..7.0!)
+        const ventMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9, metalness: 0.0 });
+
+        // Right side front-upper exhaust louvers (clear of power SW at Z=-3.8 & clear of cover skirt!)
+        for (let i = 0; i < 6; i++) {
+          const vz = 1.4 + i * 0.72;
+          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.34), ventMat);
+          slot.position.set(W / 2 + 0.02, 4.7, vz);
+          slot.userData = { label: '右側面 上段 排気スリット（Y=47mm：保護カバー下端Y=59mmと非干渉）' };
+          root.add(slot);
+          interactables.push(slot);
+        }
+        const exhRLbl = makeLabelMesh('EXHAUST', 2.2, 0.42, 28, '#fef08a', '#334155');
+        exhRLbl.rotation.x = 0; exhRLbl.rotation.y = Math.PI / 2;
+        exhRLbl.position.set(W / 2 + 0.04, 5.42, 3.2);
+        root.add(exhRLbl);
+
+        // Right side front-lower intake louvers (Y=1.65)
+        for (let i = 0; i < 6; i++) {
+          const vz = 1.4 + i * 0.72;
+          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.34), ventMat);
+          slot.position.set(W / 2 + 0.02, 1.65, vz);
+          slot.userData = { label: '右側面 下段 吸気スリット（冷気吸気・保護カバー非干渉）' };
+          root.add(slot);
+          interactables.push(slot);
+        }
+        const intRLbl = makeLabelMesh('INTAKE', 2.0, 0.42, 28, '#bae6fd', '#334155');
+        intRLbl.rotation.x = 0; intRLbl.rotation.y = Math.PI / 2;
+        intRLbl.position.set(W / 2 + 0.04, 2.38, 3.2);
+        root.add(intRLbl);
+
+        // LEFT side ventilation (cross-flow intake & exhaust for Board 1 TA4805S LDO / RP2040, clear of left-rear Wi-Fi SW & cover skirt!)
+        for (let i = 0; i < 6; i++) {
+          const vz = 1.4 + i * 0.72;
+          const slotLIn = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.34), ventMat);
+          slotLIn.position.set(-W / 2 - 0.02, 1.65, vz);
+          slotLIn.userData = { label: '左側面 下段 吸気スリット（アナログ区画・TA4805S放熱用クロスフロー吸気）' };
+          root.add(slotLIn);
+          interactables.push(slotLIn);
+
+          const slotLExh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.34), ventMat);
+          slotLExh.position.set(-W / 2 - 0.02, 4.7, vz);
+          slotLExh.userData = { label: '左側面 上段 排気スリット（保護カバー下端Y=59mmと非干渉）' };
+          root.add(slotLExh);
+          interactables.push(slotLExh);
+        }
+        const exhLLbl = makeLabelMesh('EXHAUST', 2.2, 0.42, 28, '#fef08a', '#334155');
+        exhLLbl.rotation.x = 0; exhLLbl.rotation.y = -Math.PI / 2;
+        exhLLbl.position.set(-W / 2 - 0.04, 5.42, 3.2);
+        root.add(exhLLbl);
+        const intLLbl = makeLabelMesh('INTAKE', 2.0, 0.42, 28, '#bae6fd', '#334155');
+        intLLbl.rotation.x = 0; intLLbl.rotation.y = -Math.PI / 2;
+        intLLbl.position.set(-W / 2 - 0.04, 2.38, 3.2);
+        root.add(intLLbl);
+
+        // Rear mid-upper exhaust slots (Y = 5.15, safely below cover skirt Y=5.9 and above jacks Y=3.8!)
+        for (let i = 0; i < 6; i++) {
+          const vx = 2.6 + i * 1.15;
+          const rSlot = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.42, 0.2), ventMat);
+          rSlot.position.set(vx, 5.35, -D / 2 - 0.02);
+          rSlot.userData = { label: '背面 排気スリット（Y=53.5mm：ジャックラベルY=43.5mm・カバーY=59mmと完全非干渉）' };
+          root.add(rSlot);
+          interactables.push(rSlot);
+        }
+
+        const brand = makeBrandBandMesh(5.6, 1.05, '#fef3c7');
+        brand.position.set(0, H + 0.09, -1.8);
+        topCoverGroup.add(brand);
+
+        const bezel = createRoundedPlate(5.2, 3.4, 0.2, 0.16, 0.03, rubberMat);
+        bezel.position.set(-8.2, H + 0.06, -5.4);
+        topCoverGroup.add(bezel);
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 2.9), new THREE.MeshBasicMaterial({ map: ipsTex }));
+        screen.rotation.x = -Math.PI / 2;
+        screen.position.set(-8.2, H + 0.255, -5.4);
+        screen.userData = { label: '2.0" アンチグレア IPS : クリックでチューナー切替', action: 'tuner' };
+        topCoverGroup.add(screen);
+        interactables.push(screen);
+
+        [{ x: -3.8, z: -5.4, idx: 0 }, { x: -1.4, z: -5.4, idx: 1 }].forEach((k) => {
+          const kg = buildKnurledKnob(k.x, H + 0.08, k.z, `EC11 Knob ${k.idx + 1}`, k.idx, 0x38bdf8, interactables);
+          topCoverGroup.add(kg);
+          knobGroups.push(kg);
+        });
+
+        const auxLabels = ['CH1', 'CH2', 'CH3', 'BANK'];
+        [1.4, 3.4, 5.4, 7.4].forEach((ax, i) => {
+          const g = new THREE.Group();
+          g.position.set(ax, H + 0.08, -5.4);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 1.18), darkMetalMat);
+          cap.position.y = 0.22;
+          cap.userData = { label: i < 3 ? `CH${i + 1} Mute` : 'BANK ▲', action: i < 3 ? 'ch' : 'bank', idx: i };
+          g.add(cap);
+          interactables.push(cap);
+          const lm = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.5 });
+          const led = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 14), lm);
+          led.position.set(0, 0.1, -1.0);
+          g.add(led);
+          padLedMats.push(lm);
+          const lbl = makeLabelMesh(auxLabels[i], 1.6, 0.45, 34, '#ffffff', 'rgba(15,23,42,0.68)');
+          lbl.position.set(0, 0.02, 1.05);
+          g.add(lbl);
+          topCoverGroup.add(g);
+        });
+
+        // Top-right REC Button
+        const recRingMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.25 });
+        const recFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.78, 0.14, 24), chromeMat);
+        recFlange.position.set(9.8, H + 0.14, -5.4);
+        topCoverGroup.add(recFlange);
+        const recRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 12, 24), recRingMat);
+        recRing.rotation.x = Math.PI / 2;
+        recRing.position.set(9.8, H + 0.24, -5.4);
+        topCoverGroup.add(recRing);
+        const recCap = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.56, 0.3, 24), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48 }));
+        recCap.position.set(9.8, H + 0.28, -5.4);
+        recCap.userData = { label: '天板右奥 RECボタン（クリックで録音）', action: 'rec' };
+        topCoverGroup.add(recCap);
+        interactables.push(recCap);
+        const recTopLbl = makeLabelMesh('REC', 1.6, 0.45, 34, '#fecaca', 'rgba(127,29,29,0.75)');
+        recTopLbl.position.set(9.8, H + 0.09, -4.25);
+        topCoverGroup.add(recTopLbl);
+
+        const topPwrLedMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 2.0 });
+        const topPwrLed = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), topPwrLedMat);
+        topPwrLed.position.set(-11.2, H + 0.14, -6.8);
+        topCoverGroup.add(topPwrLed);
+
+        // 8 Footswitches (v6.0 generous 60x58mm pitch)
+        const swX = [-9.0, -3.0, 3.0, 9.0];
+        const swZ = [0.4, 6.2];
+        let idx = 0;
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 4; c++) {
+            const g = buildFootswitch(swX[c], H + 0.08, swZ[r], idx++, 'v6.0', interactables, swPlungers, swLedMats, true);
+            if (r === 0) upperSwGroups.push(g);
+            topCoverGroup.add(g);
+          }
+        }
+
+        const v6SwList = [];
+        for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) v6SwList.push([swX[c], swZ[r]]);
+        addLidUnderBodies(topCoverGroup, v6SwList, H, -8.2, -5.4, [[-3.8, -5.4], [-1.4, -5.4]], [[1.4, -5.4], [3.4, -5.4], [5.4, -5.4], [7.4, -5.4]], [9.8, -5.4]);
+
+        // Rear Jacks (v6.0: 10 ports, completely clean rear with no power/wifi switches)
+        const rearV6 = [
+          { x: -10.4, type: 'jack63', cat: 'in', short: 'IN 1', name: 'IN 1 (ギター/メイン入力)' },
+          { x: -8.1, type: 'jack63', cat: 'in', short: 'IN 2', name: 'IN 2 (ベース/ステレオR入力)' },
+          { x: -5.8, type: 'jack63', cat: 'in', short: 'IN 3', name: 'IN 3 (シンセ/補助入力)' },
+          { x: -3.3, type: 'jack63', cat: 'out', short: 'OUT L', name: 'OUT L (メイン出力 L)' },
+          { x: -1.0, type: 'jack63', cat: 'out', short: 'OUT R', name: 'OUT R (メイン出力 R)' },
+          { x: 1.2, type: 'jack35', cat: 'phones', short: 'HP', name: 'PHONES (9V NJM4556AD)' },
+          { x: 3.5, type: 'jack63', cat: 'ctrl', short: 'EXP', name: 'EXP (エクスプレッション)' },
+          { x: 5.8, type: 'jack63', cat: 'ctrl', short: 'FS', name: 'FS (外部フットスイッチ)' },
+          { x: 8.2, type: 'usbc', cat: 'data', short: 'DATA', name: 'USB-C DATA (転送/MIDI/RNDIS)' },
+          { x: 10.4, type: 'usbc', cat: 'power', short: 'PD 12V', name: 'USB-C PD 12V 給電入力' }
+        ];
+        const plugsGroup = new THREE.Group();
+        plugsGroup.visible = state.showPlugs;
+        root.add(plugsGroup);
+        let extPlug = null;
+        rearV6.forEach((j) => {
+          const p = buildRearPort(root, plugsGroup, interactables, j, 3.1, -D / 2, 'v6.0 22-23mm間隔');
+          if (p) extPlug = p;
+        });
+
+        // Symmetrical Rear-Side Switches (v6.0): Left Rear = Wireless 3-way SW, Right Rear = Power Round SW
+        const wlKnob = buildSideWirelessSwitch(root, internals, interactables, -W / 2, 3.4, -3.8);
+        const pwrRingMat = buildSideRoundSwitch(root, internals, interactables, 1, W / 2, 3.4, -3.8, 0x38bdf8, 'POWER', '#0284c7', '右側面奥 電源丸SW (φ16.2 青リング)', 'power');
+
+        // ============================================================
+        // HIGH-FIDELITY INTERNALS (v6.0 Revised)
+        // ============================================================
+        // Central Shield Divider shortened to Z=-5.8..+6.6 (zero collision with M3 bosses #5/#6 at Z=±7.35, leaves rear wire channel Z<-5.8!)
+        addIntBox(internals, intInteractables, 0.28, 4.6, 12.4, -0.5, 2.55, 0.4, darkMetalMat, '中央シールド隔壁 (Z=-58..+66mm・背面配線開放チャンネル確保)');
+        addIntBox(internals, intInteractables, 0.05, 4.5, 12.3, -0.67, 2.55, 0.4, copperMat, '左アナログ区画 銅箔シールド');
+
+        // Board 1 (Left Analog + RP2040, full component parity with v5.0)
+        const b1Y = 0.85;
+        const b1V6Mat = new THREE.MeshStandardMaterial({ map: b1Tex, roughness: 0.6, metalness: 0.1 });
+        addIntBox(internals, intInteractables, 9.5, 0.18, 8.5, -6.2, b1Y, 0.6, b1V6Mat, 'Board 1 (95×85mm アナログ3ch＋RP2040統合PCB)');
+        addIntBox(internals, intInteractables, 1.8, 0.24, 2.35, -2.5, b1Y + 0.21, -2.0, pcbBlueMat, 'Waveshare RP2040-Zero (Board 1右端)');
+        addIntBox(internals, intInteractables, 0.9, 0.3, 0.72, -2.5, b1Y + 0.36, -3.0, silverCanMat, 'RP2040-Zero USB-C ポート');
+        addIntBox(internals, intInteractables, 0.55, 0.18, 0.38, -3.8, b1Y + 0.2, -2.6, silverCanMat, '12.288 MHz 水晶発振器 (0.0ppm)');
+        addIntBox(internals, intInteractables, 2.0, 0.24, 1.5, -4.8, b1Y + 0.21, -0.8, pcbPurpleMat, 'PCM1808 ADC #1 (CH1/CH2)');
+        addIntBox(internals, intInteractables, 2.0, 0.24, 1.5, -4.8, b1Y + 0.21, 1.3, pcbPurpleMat, 'PCM1808 ADC #2 (CH3)');
+        addIntBox(internals, intInteractables, 2.4, 0.24, 1.6, -4.8, b1Y + 0.21, -2.8, pcbBlueMat, 'AE-PCM5102A DAC (3V3_A)');
+        addIntBox(internals, intInteractables, 1.25, 0.95, 0.75, -9.2, b1Y + 0.56, -2.4, relayMat, 'RLY1: 941H-2C-5D (CH1バイパス)');
+        addIntBox(internals, intInteractables, 1.25, 0.95, 0.75, -7.6, b1Y + 0.56, -2.4, relayMat, 'RLY2: 941H-2C-5D (CH2バイパス)');
+        addIntBox(internals, intInteractables, 1.0, 1.3, 0.42, -8.5, b1Y + 0.72, 3.4, brushedAluMat, 'TA4805S (9V→5.00V LDO / 5V_A)');
+        addIntBox(internals, intInteractables, 0.65, 0.6, 0.45, -7.1, b1Y + 0.38, 3.4, icMat, 'NJM2845DL1-33 (3.30V LDO / 3V3_A)');
+        addDipIc(internals, intInteractables, 1.0, 0.34, 0.72, 4, -6.8, b1Y + 0.26, 2.3, 'NJM4556AD (9V直駆動 ヘッドホンアンプ)');
+        addDipIc(internals, intInteractables, 1.0, 0.34, 0.72, 4, -8.6, b1Y + 0.26, 0.2, 'MCP6022-I/P #1 (Hi-Z CH1/2バッファ)');
+        addDipIc(internals, intInteractables, 1.0, 0.34, 0.72, 4, -8.6, b1Y + 0.26, 1.5, 'MCP6022-I/P #2 (CH3バッファ＋VREF_2V5)');
+        [-0.8, 0.2, 1.2].forEach((tz, i) => {
+          addIntBox(internals, intInteractables, 0.46, 0.35, 0.65, -9.9, b1Y + 0.25, tz, relayMat, `TLP222A フォトMOS (-15.1dB PAD CH${i + 1})`);
+          addIntBox(internals, intInteractables, 0.5, 0.45, 0.26, -9.2, b1Y + 0.3, tz, filmYellowMat, `0.1µF/50V フィルムC (CH${i + 1})`);
+        });
+        addCap(internals, intInteractables, 0.34, 0.9, -5.6, b1Y + 0.54, 2.8, '220µF/16V 出力結合電解C (L)');
+        addCap(internals, intInteractables, 0.34, 0.9, -4.7, b1Y + 0.54, 2.8, '220µF/16V 出力結合電解C (R)');
+        addJstHeader(internals, intInteractables, 6, -2.5, b1Y + 0.3, -3.4, 0, 'W9-PWR: 6P JST-XH (Board 2 ⇔ Board 1)');
+
+        // ============================================================
+        // NEW EASY-DISASSEMBLY LAYOUT (User-requested!):
+        //   Rear-Right Bottom  : Mobile Battery Bay (105x70x20mm) + Retaining Walls + Velcro
+        //   Directly ON Battery: Removable 2-Thumbscrew Deck carrying Raspberry Pi 4B! (Zero stacking on Board 2!)
+        //   Front-Right Bottom : Board 2 (Digital + PD 12V/9V OR-ing) completely open & accessible!
+        // ============================================================
+        const partitionMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65, metalness: 0.25 });
+        const foamMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95, metalness: 0.0 });
+        const deckMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.82, roughness: 0.5, metalness: 0.35 });
+
+        // 1. Rear-Right Bottom: Mobile Battery Bay with Retaining Walls & Foam (Z = -6.7 .. +0.25, clear of boss #5)
+        addIntBox(internals, intInteractables, 10.6, 2.4, 0.25, 5.5, 1.45, 0.25, partitionMat, 'バッテリー固定 仕切り板（手前側：Board 2への飛び出し防止）');
+        addIntBox(internals, intInteractables, 0.25, 2.4, 6.8, 0.35, 1.45, -3.2, partitionMat, 'バッテリー固定 仕切り板（左側：ボス#5・中央隔壁と完全非干渉）');
+        addIntBox(internals, intInteractables, 10.0, 1.9, 0.18, 5.5, 1.35, 0.04, foamMat, '防振クッションスポンジ（手前側）');
+        addIntBox(internals, intInteractables, 0.18, 1.9, 6.3, 0.56, 1.35, -3.2, foamMat, '防振クッションスポンジ（左側）');
+
+        const pbBody = createRoundedPlate(9.4, 6.0, 0.5, 1.5, 0.06, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.32 }));
+        pbBody.position.set(5.4, 0.45, -3.3);
+        pbBody.userData = { label: '市販 10,000mAh PD モバイルバッテリー (右奥底面ベイ・9V/2A)' };
+        intInteractables.push(pbBody);
+        internals.add(pbBody);
+        addIntBox(internals, intInteractables, 1.4, 1.75, 6.3, 5.4, 1.25, -3.3, new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.92 }), '面ファスナー固定バンド（ベルクロ：バッテリー脱落防止）');
+        for (let i = 0; i < 4; i++) {
+          const bLed = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+          bLed.position.set(8.4, 2.02, -4.4 + i * 0.45);
+          internals.add(bLed);
+        }
+
+        // 2. Liftable 2-Thumbscrew Deck (width 10.0 -> X=0.4..10.4, 4.5mm clear of Right Power SW barrel!)
+        const piDeckGroup = new THREE.Group();
+        internals.add(piDeckGroup);
+        const deckY = 2.65;
+        addIntBox(piDeckGroup, intInteractables, 10.0, 0.2, 7.2, 5.4, deckY, -3.35, deckMat, '着脱式 アルミ中棚 2mm（幅100mm・電源SWと4.5mm離隔・奥差し込み＋手前ネジ2本）');
+        addIntBox(piDeckGroup, intInteractables, 9.6, 0.12, 6.6, 5.4, deckY - 0.16, -3.35, new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85 }), '断熱シート 1mm（Pi 4Bの熱を下のモバイルバッテリーへ伝えない保護層）');
+        // Rear slide-in hook tabs reaching rear wall bracket (Z = -7.45)
+        [[2.0, -7.25], [8.8, -7.25]].forEach(([hx, hz]) => {
+          addIntBox(piDeckGroup, intInteractables, 1.4, 0.22, 0.7, hx, deckY, hz, chromeMat, '奥側 差し込みツメ（背面受けブラケットへ掛合・奥のネジ不要）');
+          addIntBox(internals, intInteractables, 1.8, 0.35, 0.55, hx, deckY - 0.25, -7.65, darkMetalMat, '背面内壁 中棚受けブラケット');
+        });
+        // 2 Knurled Thumbscrews aligned squarely on front flange (Z=+0.25) above battery partition wall!
+        [[1.4, 0.25], [9.4, 0.25]].forEach(([tx, tz]) => {
+          addIntCyl(piDeckGroup, intInteractables, 0.42, 0.6, tx, deckY + 0.36, tz, brassMat, 'M3 ローレット手回しネジ（仕切り板天端へ締結・工具なしで中棚着脱可）');
+        });
+        // Board 1 & Board 2 M3x6 Brass Standoff Screws (4 corners each)
+        [[-10.4, -3.1], [-2.0, -3.1], [-10.4, 4.3], [-2.0, 4.3]].forEach(([bx, bz]) => {
+          addIntCyl(internals, intInteractables, 0.22, 0.72, bx, 0.55, bz, brassMat, 'Board 1 固定 M3真鍮スペーサー＋M3×6ネジ');
+        });
+        [[1.3, 1.1], [9.9, 1.1], [1.3, 7.1], [9.9, 7.1]].forEach(([bx, bz]) => {
+          addIntCyl(internals, intInteractables, 0.22, 0.65, bx, 0.52, bz, brassMat, 'Board 2 固定 M3真鍮スペーサー＋M3×6ネジ（真上から即着脱）');
+        });
+        const piY = deckY + 0.42;
+        // 4x M2.5 Standoffs & Screws securing Pi 4B to the aluminum deck (58 x 49 mm pitch)
+        [[2.5, -5.75], [8.3, -5.75], [2.5, -0.85], [8.3, -0.85]].forEach(([px, pz], i) => {
+          addIntCyl(piDeckGroup, intInteractables, 0.18, 0.42, px, deckY + 0.28, pz, brassMat, `Pi 4B 固定 M2.5スペーサー＋M2.5×6ネジ #${i + 1}`);
+        });
+        addIntBox(piDeckGroup, intInteractables, 8.5, 0.18, 5.6, 5.4, piY, -3.3, pcbGreenMat, 'Raspberry Pi 4B（バッテリー上の中棚にM2.5×4本固定＝Board 2と非重複！）');
+        buildHeatsink(piDeckGroup, intInteractables, 1.8, 0.75, 1.8, 4.4, piY + 0.09, -3.3, 'Pi 4B SoC 低背アルミヒートシンク');
+        addIntBox(piDeckGroup, intInteractables, 1.3, 0.25, 1.1, 2.2, piY + 0.22, -4.9, silverCanMat, 'Pi 4B Wi-Fi/BLE RF シールド缶');
+        addIntBox(piDeckGroup, intInteractables, 1.6, 1.3, 1.5, 8.8, piY + 0.72, -4.7, silverCanMat, 'Pi 4B Gigabit Ethernet ポート');
+        addIntBox(piDeckGroup, intInteractables, 1.5, 1.3, 1.3, 8.8, piY + 0.72, -3.0, silverCanMat, 'Pi 4B USB 3.0 ポート');
+        addIntBox(piDeckGroup, intInteractables, 1.5, 1.3, 1.3, 8.8, piY + 0.72, -1.5, silverCanMat, 'Pi 4B USB 2.0 ポート');
+        addIntBox(piDeckGroup, intInteractables, 5.1, 0.42, 0.52, 4.6, piY + 0.28, -5.6, icMat, '40ピンGPIOヘッダ (フラットケーブルでBoard 2へ着脱接続)');
+
+        // 3. Front-Right Bottom: Board 2 (Flat, completely open top access — no stacked PCB!)
+        const b2Y = 0.75;
+        const b2V6Mat = new THREE.MeshStandardMaterial({ map: b2V6Tex, roughness: 0.6, metalness: 0.1 });
+        addIntBox(internals, intInteractables, 9.5, 0.18, 6.8, 5.6, b2Y, 4.1, b2V6Mat, 'Board 2 (右手前底面・上に基板なし！初心者でもコネクタ抜き差し超簡単)');
+        addDipIc(internals, intInteractables, 3.5, 0.36, 0.82, 14, 3.2, b2Y + 0.27, 4.8, 'MCP23017 (SW1-8 / 補助SW / REC / 左奥無線SW)');
+        addIntBox(internals, intInteractables, 1.2, 0.24, 1.2, 8.8, b2Y + 0.21, 2.0, pcbPurpleMat, 'CH224K #1 (外部USB-C PD 12Vトリガ)');
+        addIntBox(internals, intInteractables, 1.2, 0.24, 1.2, 8.8, b2Y + 0.21, 3.6, pcbPurpleMat, 'CH224K #2 (内蔵電池 PD 9Vトリガ)');
+        addIntCyl(internals, intInteractables, 0.26, 0.95, 7.2, b2Y + 0.35, 2.2, icMat, 'SB540 #1 (外部12V側 ショットキーOR-ing)', Math.PI / 2);
+        addIntCyl(internals, intInteractables, 0.26, 0.95, 7.2, b2Y + 0.35, 3.2, icMat, 'SB540 #2 (電池9V側 ショットキーOR-ing)', Math.PI / 2);
+        addIntBox(internals, intInteractables, 2.0, 0.6, 2.0, 6.8, b2Y + 0.39, 5.4, pcbGreenMat, '5V/3A 降圧DC-DC (Pi 4B 給電用)');
+        addIntBox(internals, intInteractables, 0.78, 0.46, 0.78, 6.8, b2Y + 0.84, 5.4, darkMetalMat, 'パワーインダクタ (5V/3A降圧)');
+        addCap(internals, intInteractables, 0.44, 1.05, 9.2, b2Y + 0.62, 5.6, '470µF/25V 低ESR電解C (無瞬断ホールド)');
+        addJstHeader(internals, intInteractables, 10, 2.4, b2Y + 0.3, 6.9, 0, 'W1: 10P JST-XH (SW1〜SW8・抜き差し分離可)');
+        addJstHeader(internals, intInteractables, 8, 5.0, b2Y + 0.3, 6.9, 0, 'W3/W4: 8P JST-XH (IPS / EC11・抜き差し分離可)');
+        addJstHeader(internals, intInteractables, 6, 7.4, b2Y + 0.3, 6.9, 0, 'W2/W7: 6P JST-XH (Aux / REC・抜き差し分離可)');
+
+        // 4. ALL Internal Wires Connected End-to-End with Long Service Loops!
+        // Pi 4B GPIO Ribbon -> Board 2 (with slack loop so Pi deck lifts out cleanly)
+        addCableCurve(internals, intInteractables, [[4.6, piY + 0.45, -5.7], [1.4, piY + 0.7, -2.5], [1.4, 2.0, 1.5], [3.2, b2Y + 0.4, 3.6]], 0.16, 0x94a3b8, 'Pi 4B ⇔ Board 2 長めGPIOリボン線（中棚を持ち上げても抜けない余裕長）');
+        // Board 2 5V/3A -> Pi 4B Power
+        addCableCurve(internals, intInteractables, [[6.8, b2Y + 0.6, 5.4], [9.8, 1.8, 2.5], [10.4, 2.9, -0.8], [6.6, piY + 0.25, -5.6]], 0.14, 0xef4444, '5V/3A Pi 4B 給電線 (長めサービスループ)');
+        // Battery PD 9V -> Right-Rear Power SW -> Board 2 CH224K #2
+        addCableCurve(internals, intInteractables, [[10.4, 1.2, -2.0], [11.2, 2.2, -3.0], [W / 2 - 1.1, 3.3, -3.8]], 0.15, 0xf59e0b, '内蔵バッテリー PD 9V 電源線 (→ 右奥 電源丸SW)');
+        addCableCurve(internals, intInteractables, [[W / 2 - 1.1, 3.1, -3.8], [11.0, 1.6, 0.2], [9.4, b2Y + 0.3, 3.6]], 0.14, 0xd97706, '電源SW戻り線 (→ Board 2 CH224K #2)');
+        // Rear External USB-C PD 12V -> Right-Rear Power SW -> Board 2 CH224K #1 (connected directly to innerUsb at Z=-D/2+0.9)
+        addCableCurve(internals, intInteractables, [[10.4, 3.1, -D / 2 + 0.9], [11.2, 3.3, -6.2], [W / 2 - 1.1, 3.5, -3.8]], 0.15, 0xef4444, '外部 USB-C PD 12V 電源線 (背面内部端子 → 右奥 電源丸SW)');
+        addCableCurve(internals, intInteractables, [[W / 2 - 1.1, 3.4, -4.1], [11.2, 1.8, -0.5], [9.4, b2Y + 0.3, 2.0]], 0.14, 0xdc2626, '外部 PD 12V 戻り線 (→ Board 2 CH224K #1)');
+        // USB OTG (Pi 4B <-> Board 1 RP2040-Zero via rear open channel Z=-6.8) & USB-C DATA panel extension
+        addCableCurve(internals, intInteractables, [[8.8, piY + 0.6, -1.5], [3.5, 4.2, -6.9], [-1.2, 2.4, -6.8], [-2.5, 1.3, -3.0]], 0.14, 0x0f172a, 'USB オーディオケーブル (背面開放チャンネル経由: Pi 4B ⇔ RP2040)');
+        addCableCurve(internals, intInteractables, [[8.2, 3.1, -D / 2 + 0.9], [8.2, 3.4, -6.5], [5.4, piY + 0.2, -5.8]], 0.14, 0xf8fafc, 'USB-C DATA 背面パネル延長ケーブル (背面内部端子直結)');
+        // Board 2 <-> Left-Rear Wireless 3-Way Slide SW (routed OVER central divider at Y=5.15, zero penetration!)
+        addCableCurve(internals, intInteractables, [[2.4, b2Y + 0.3, 4.8], [0.8, 5.15, 0.5], [-2.0, 5.15, -3.8], [-W / 2 + 1.0, 3.4, -3.8]], 0.1, 0x38bdf8, '左側面奥 無線3段スライドSW ハーネス (隔壁上跨ぎ・貫通ゼロ)');
+        // Board 2 <-> Board 1 Power & Control (routed via rear open channel Z=-6.8, zero divider penetration!)
+        addCableCurve(internals, intInteractables, [[1.6, b2Y + 0.3, 1.2], [0.0, 1.2, -6.8], [-2.5, 1.2, -6.6], [-2.5, 1.2, -3.4]], 0.13, 0xef4444, 'Board 2 ⇔ Board 1 9V/5V 電源供給ハーネス (背面開放チャンネル経由)');
+        // Rear EXP & FS internal jack bodies & signal wires (routed via rear open channel Z=-6.9!)
+        addIntBox(internals, intInteractables, 1.1, 1.1, 1.6, 3.5, 3.1, -D / 2 + 1.0, icMat, '背面 EXP ジャック内部ボディ');
+        addCableCurve(internals, intInteractables, [[3.5, 2.8, -D / 2 + 1.8], [0.4, 2.2, -7.1], [-1.8, 1.4, -6.9], [-2.5, 1.2, -2.4]], 0.09, 0x06b6d4, 'EXP ペダル線 (背面開放チャンネル経由 → RP2040 GP26)');
+        addIntBox(internals, intInteractables, 1.1, 1.1, 1.6, 5.8, 3.1, -D / 2 + 1.0, icMat, '背面 FS ジャック内部ボディ');
+        addCableCurve(internals, intInteractables, [[5.8, 2.8, -D / 2 + 1.8], [5.4, 3.2, -6.6], [4.6, piY + 0.3, -5.6]], 0.09, 0x22d3ee, 'FS 外部スイッチ線 (→ Pi 4B GPIO 7/12)');
+        // Rear 6x Audio Jack Bodies + Shielded Audio Wires (HP routed via rear open channel Z=-7.0!)
+        [-10.4, -8.1, -5.8, -3.3, -1.0, 1.2].forEach((jx, i) => {
+          addIntBox(internals, intInteractables, 1.1, 1.1, 1.6, jx, 3.1, -D / 2 + 1.0, icMat, `背面オーディオジャック内部ボディ #${i + 1}`);
+          addCableCurve(internals, intInteractables, [[jx, 2.8, -D / 2 + 1.8], [Math.min(-1.0, jx * 0.9), 2.0, -6.9], [Math.min(-2.8, jx * 0.85), 1.1, -3.2]], 0.08, i < 3 ? 0x3b82f6 : (i < 5 ? 0x10b981 : 0x9333ea), '1芯シールドオーディオ線 (背面開放チャンネル経由・AGND片側接地)');
+        });
+
+        // Dynamic End-to-End Connected Long Slack Harnesses between Board 2 and Hinged Top Lid!
+        const lidWiresClosed = new THREE.Group();
+        const lidWiresOpen = new THREE.Group();
+        internals.add(lidWiresClosed);
+        internals.add(lidWiresOpen);
+        const openRadV6 = 1.68; // ~96 deg clamshell open toward front
+        function addV6LidWire(startPt, lidEndLocal, midClosed, color, radius, label) {
+          addCableCurve(lidWiresClosed, intInteractables, [startPt, midClosed, lidEndLocal], radius, color, label);
+          const openEnd = lidPoint(lidEndLocal[0], lidEndLocal[1], lidEndLocal[2], H, D, openRadV6);
+          const midOpen = [
+            (startPt[0] + openEnd[0]) * 0.5,
+            Math.max(startPt[1] + 2.2, openEnd[1] * 0.42 + 1.8),
+            Math.max(startPt[2], D / 2 - 1.0)
+          ];
+          addCableCurve(lidWiresOpen, intInteractables, [startPt, midOpen, openEnd], radius, color, label + '（長めサービスループ接続済）');
+        }
+        // Connect ALL 8 Footswitches to Board 2 W1 JST-XH
+        v6SwList.forEach(([sx, sz], i) => {
+          addV6LidWire([2.4, b2Y + 0.45, 6.9], [sx, H - 2.25, sz], [(2.4 + sx) * 0.5, 3.2, (6.9 + sz) * 0.5], i < 4 ? 0x60a5fa : 0x3b82f6, 0.08, `W1: SW${i + 1} 接続線 (JST-XH 10P ⇔ SW${i + 1}端子)`);
+        });
+        // Connect 4 Aux buttons to Board 2 W2 JST-XH
+        [1.4, 3.4, 5.4, 7.4].forEach((ax, i) => {
+          addV6LidWire([7.4, b2Y + 0.45, 6.9], [ax, H - 0.85, -5.4], [(7.4 + ax) * 0.5, 4.4, 0.5], 0x34d399, 0.075, `W2: 補助SW ${i + 1} 接続線 (JST-XH 6P)`);
+        });
+        // Connect Top-Right REC button to Board 2
+        addV6LidWire([7.8, b2Y + 0.45, 6.9], [9.8, H - 1.2, -5.4], [9.5, 4.4, 0.8], 0xf87171, 0.085, 'W7: 天板右奥 REC ボタン接続線');
+        // Connect EC11 x2 to Board 2 W3 JST-XH
+        [[-3.8, -5.4], [-1.4, -5.4]].forEach(([kx, kz], i) => {
+          addV6LidWire([4.8, b2Y + 0.45, 6.9], [kx, H - 1.1, kz], [0.8, 4.4, 0.5], 0xfbbf24, 0.08, `W3: EC11 Knob ${i + 1} 接続線`);
+        });
+        // Connect 2.0" IPS to Board 2 W4 JST-XH
+        addV6LidWire([5.2, b2Y + 0.45, 6.9], [-8.2, H - 0.65, -5.4], [-1.5, 4.6, 0.2], 0xc084fc, 0.11, 'W4: 2.0" IPS SPI 8芯束 (JST-XH 8P ⇔ IPS裏面)');
+
+        // 4 Snap-lock recessed pockets on v6.0 front & rear walls (X=±68mm)
+        const v6PocketGeo = new THREE.BoxGeometry(2.2, 0.45, 0.12);
+        const v6PocketMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9, metalness: 0.0 });
+        [[-6.8, D / 2 + 0.05], [6.8, D / 2 + 0.05], [-6.8, -D / 2 - 0.05], [6.8, -D / 2 - 0.05]].forEach(([px, pz]) => {
+          const pk = new THREE.Mesh(v6PocketGeo, v6PocketMat);
+          pk.position.set(px, H - 0.95, pz);
+          root.add(pk);
+        });
+
+        // Ultra-compact Low-Profile Protective Cover for v6.0 (255 x 170 x 26 mm — minimal +5mm footprint!)
+        const coverObj = buildCompactCover(W, H, D, 0.85, 2.1, 6.8, 'v6.0 最小サイズ保護カバー (255×170×32mm・SW頂点クリアランス確保・スナップロック付)', 1.1);
+        root.add(coverObj.group);
+        interactables.push(coverObj.roof);
+
+        return {
+          root, W, H, D, interactables, intInteractables, swPlungers, swLedMats, knobGroups, padLedMats,
+          recRingMat, topPwrLedMat, pwrRingMat, wlKnob, plugsGroup, extPlug, internals, topCoverGroup,
+          riserGroup, rollBarGroup, upperSwGroups, coverObj, piDeckGroup,
+          setViewMode: (xray, openTop) => {
+            shellMat.opacity = xray ? 0.15 : 1.0;
+            aluSubMat.opacity = xray ? 0.22 : 1.0;
+            woodMat.opacity = xray ? 0.22 : 1.0;
+            shellMat.depthWrite = !xray;
+            aluSubMat.depthWrite = !xray;
+            woodMat.depthWrite = !xray;
+            lidPivot.rotation.x = openTop ? openRadV6 : 0;
+            topCoverGroup.visible = true;
+            internals.visible = xray || openTop;
+            lidWiresClosed.visible = !openTop;
+            lidWiresOpen.visible = openTop;
+          },
+          updateControls: () => {
+            pwrRingMat.emissiveIntensity = state.powerOn ? 2.2 : 0.0;
+            topPwrLedMat.emissiveIntensity = state.powerOn ? 2.2 : 0.0;
+            recRingMat.emissiveIntensity = (state.powerOn && state.recMode === 'rec') ? 2.4 : (state.powerOn ? 0.25 : 0.0);
+            // Symmetrical left-rear position (-3.8)
+            wlKnob.position.z = -4.2 + state.wirelessIdx * 0.4;
+            riserGroup.visible = state.v6Step;
+            rollBarGroup.visible = state.v6RollBar;
+            upperSwGroups.forEach((g) => { g.position.y = state.v6Step ? H + 0.88 : H + 0.08; });
+          }
+        };
+      }
+
+      const models = { v5: buildV5Model(), v6: buildV6Model() };
+      scene.add(models.v5.root);
+      scene.add(models.v6.root);
+      models.v6.root.visible = false;
+
+      function currentModel() { return models[state.activeModel]; }
+
+      function drawIPS(bootP) {
+        const ctx = ipsCtx;
+        if (!state.powerOn) {
+          ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, 480, 300);
+          ctx.fillStyle = '#64748b'; ctx.font = '700 26px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('POWER OFF', 240, 138);
+          ctx.font = '500 18px Inter, sans-serif';
+          ctx.fillText('L3 TRUE BYPASS (CH1→L / CH2→R)', 240, 175);
+          ipsTex.needsUpdate = true;
+          return;
+        }
+        // Authentic Boot Sequence Display (0.0 .. 1.0)
+        if (state.booting && typeof bootP === 'number') {
+          ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 480, 300);
+          // Animated 3ch Waveform + migry logo
+          const logoAlpha = Math.min(1, bootP * 3.5);
+          ctx.globalAlpha = logoAlpha;
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+          for (let ch = 0; ch < 3; ch++) {
+            ctx.beginPath();
+            const y0 = 56 + ch * 16;
+            for (let x = 80; x <= 176; x += 4) {
+              const amp = Math.sin((x - 80) / 96 * Math.PI) * 10;
+              const y = y0 + Math.sin((x + ch * 18 + bootP * 140) * 0.16) * amp;
+              if (x === 80) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#f8fafc'; ctx.font = '700 44px Inter, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('migry', 194, 86);
+          ctx.fillStyle = '#94a3b8'; ctx.font = '600 15px monospace';
+          ctx.fillText(state.activeModel === 'v5' ? 'v5.0 Final · Pi Zero 2 W' : 'v6.0 · Raspberry Pi 4B', 196, 108);
+          ctx.globalAlpha = 1.0;
+
+          // Progressive boot log lines
+          const logs = [
+            { t: 0.08, ok: true, txt: '[OK] True Bypass L3 Active (CH1->L / CH2->R)' },
+            { t: 0.24, ok: true, txt: '[OK] Pi OS Lite RO (overlayroot) + /data ext4' },
+            { t: 0.42, ok: true, txt: '[OK] RP2040-Zero 12.288MHz UAC1 (3in/2out)' },
+            { t: 0.62, ok: true, txt: '[OK] migry-dsp Core 2-3 (SCHED_FIFO 80)' },
+            { t: 0.80, ok: true, txt: '[OK] Load NAM Feather + 48kHz Cab IR' },
+            { t: 0.92, ok: true, txt: '[OK] DSP_READY -> Relays Engaged (6.2ms RTL)' }
+          ];
+          ctx.font = '600 14px monospace'; ctx.textAlign = 'left';
+          logs.forEach((l, idx) => {
+            if (bootP >= l.t) {
+              ctx.fillStyle = idx === 5 ? '#4ade80' : '#cbd5e1';
+              ctx.fillText(l.txt, 24, 144 + idx * 20);
+            }
+          });
+          // Progress bar
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(24, 266, 432, 16);
+          const barGrad = ctx.createLinearGradient(24, 0, 456, 0);
+          barGrad.addColorStop(0, '#0284c7');
+          barGrad.addColorStop(1, '#22c55e');
+          ctx.fillStyle = barGrad;
+          ctx.fillRect(24, 266, Math.min(432, Math.floor(432 * bootP)), 16);
+          ipsTex.needsUpdate = true;
+          return;
+        }
+        ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, 480, 300);
+        ctx.fillStyle = '#111827'; ctx.fillRect(0, 0, 480, 44);
+        ctx.fillStyle = '#60a5fa'; ctx.font = '700 20px Inter, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('BANK ' + state.banks[state.bankIndex] + ' · ' + state.wirelessModes[state.wirelessIdx], 16, 30);
+
+        if (state.recMode === 'rec') {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.arc(244, 23, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillText('REC', 258, 30);
+        } else if (state.recMode === 'loop') {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath(); ctx.arc(244, 23, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillText('LOOP', 258, 30);
+        }
+
+        ctx.fillStyle = state.extPower ? '#10b981' : '#f59e0b';
+        ctx.font = '700 19px Inter, sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(
+          state.activeModel === 'v5'
+            ? (state.extPower ? 'USB-C 5.0V' : '6×AA 4.85V')
+            : (state.extPower ? 'PD 12V (11.6V)' : 'BAT 9V (8.6V)'),
+          464, 30
+        );
+
+        if (state.tunerOn) {
+          const c = state.tunerCents;
+          const inTune = Math.abs(c) <= 3;
+          ctx.fillStyle = inTune ? '#22c55e' : '#f97316';
+          ctx.font = '700 96px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('A2', 240, 150);
+          ctx.fillStyle = '#cbd5e1'; ctx.font = '600 26px Inter, sans-serif';
+          ctx.fillText((c > 0 ? '+' : '') + c + '¢  [' + (state.tunerMute ? 'MUTE' : 'THRU') + ']', 240, 195);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(40, 225, 400, 26);
+          ctx.fillStyle = '#22c55e'; ctx.fillRect(234, 220, 12, 36);
+          const nx = 240 + (c / 50) * 190;
+          ctx.fillStyle = inTune ? '#4ade80' : '#fb923c';
+          ctx.fillRect(nx - 6, 218, 12, 40);
+        } else {
+          // Ambient Pitch Drift subtle indicator on IPS when |cents| > 3
+          if (Math.abs(state.tunerCents) > 3) {
+            ctx.fillStyle = '#f97316';
+            ctx.font = '700 15px monospace'; ctx.textAlign = 'right';
+            ctx.fillText('DRIFT ' + (state.tunerCents > 0 ? '+' : '') + state.tunerCents + '¢', 464, 72);
+          }
+          if (state.ipsPage === 0) {
+            // Page 1: LIVE
+            ctx.fillStyle = '#f8fafc'; ctx.font = '700 28px Inter, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText(state.activeModel === 'v5' ? 'P1 LIVE · 3ch NAM' : 'P1 LIVE · Twin NAM', 16, 82);
+            for (let i = 0; i < 3; i++) {
+              const x = 16 + i * 152, muted = state.chMute[i];
+              ctx.fillStyle = muted ? '#3f1d28' : '#0f2922'; ctx.fillRect(x, 102, 140, 44);
+              ctx.strokeStyle = muted ? '#ef4444' : '#10b981'; ctx.lineWidth = 2; ctx.strokeRect(x, 102, 140, 44);
+              ctx.fillStyle = muted ? '#fca5a5' : '#6ee7b7'; ctx.font = '700 20px Inter, sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText('CH' + (i + 1) + (muted ? ' MUTE' : ' ON'), x + 70, 131);
+            }
+            for (let i = 0; i < 8; i++) {
+              const col = i % 4, row = Math.floor(i / 4);
+              const bx = 16 + col * 114, by = 164 + row * 58, on = state.swOn[i];
+              ctx.fillStyle = on ? '#1e293b' : '#0f172a'; ctx.fillRect(bx, by, 104, 48);
+              ctx.strokeStyle = on ? '#' + state.swColors[i].toString(16).padStart(6, '0') : '#334155';
+              ctx.lineWidth = on ? 3 : 1; ctx.strokeRect(bx, by, 104, 48);
+              ctx.fillStyle = on ? '#ffffff' : '#64748b'; ctx.font = '700 18px Inter, sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText(state.swNames[i], bx + 52, by + 30);
+            }
+          } else if (state.ipsPage === 1) {
+            // Page 2: FX / PARAM
+            ctx.fillStyle = '#38bdf8'; ctx.font = '700 26px Inter, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('P2 FX / PARAM (10 Core FX)', 16, 82);
+            const params = [['04 DRIVE', '68%', 0.68, '#f97316'], ['NAM GAIN', '55%', 0.55, '#ef4444'], ['09 DELAY', '340ms', 0.48, '#06b6d4'], ['10 REVERB', '32%', 0.32, '#ec4899']];
+            params.forEach(([nm, val, frac, col], idx) => {
+              const y = 112 + idx * 44;
+              ctx.fillStyle = '#e2e8f0'; ctx.font = '600 18px monospace'; ctx.textAlign = 'left'; ctx.fillText(nm, 18, y + 18);
+              ctx.fillStyle = '#1e293b'; ctx.fillRect(156, y, 220, 22);
+              ctx.fillStyle = col; ctx.fillRect(156, y, Math.floor(220 * frac), 22);
+              ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'right'; ctx.fillText(val, 462, y + 18);
+            });
+          } else if (state.ipsPage === 2) {
+            // Page 3: CH MIXER
+            ctx.fillStyle = '#34d399'; ctx.font = '700 26px Inter, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('P3 CH MIXER · ' + (state.bankIndex === 2 ? 'L/R LINK' : '3ch INDEP'), 16, 82);
+            [['CH1 GTR', 0.82, -12], ['CH2 BASS', 0.74, -15], ['CH3 SYN', 0.52, -22]].forEach(([nm, lv, db], idx) => {
+              const y = 116 + idx * 54;
+              ctx.fillStyle = state.chMute[idx] ? '#f87171' : '#f8fafc';
+              ctx.font = '700 19px monospace'; ctx.textAlign = 'left'; ctx.fillText(nm, 18, y + 20);
+              ctx.fillStyle = '#1e293b'; ctx.fillRect(148, y + 2, 236, 26);
+              ctx.fillStyle = state.chMute[idx] ? '#7f1d1d' : '#10b981';
+              ctx.fillRect(148, y + 2, Math.floor(236 * lv), 26);
+              ctx.fillStyle = '#cbd5e1'; ctx.textAlign = 'right'; ctx.fillText(state.chMute[idx] ? 'MUTE' : (db + 'dB'), 462, y + 20);
+            });
+          } else {
+            // Page 4: SD / SYSTEM
+            ctx.fillStyle = '#fbbf24'; ctx.font = '700 26px Inter, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('P4 SD / SYSTEM STATUS', 16, 82);
+            const rows = [
+              'WAV: REC_003.WAV (02:14) [Free 52.4 GB]',
+              'CPU: Core2 42% / Core3 38%  |  SoC 54°C',
+              'Wi-Fi AP: migry-0001 (192.168.4.1)',
+              'Power: ' + (state.extPower ? 'External USB-C (0mA Bat)' : 'Internal Battery UPS Active')
+            ];
+            ctx.font = '600 17px monospace'; ctx.fillStyle = '#e2e8f0';
+            rows.forEach((r, idx) => ctx.fillText(r, 18, 126 + idx * 38));
+          }
+        }
+        ipsTex.needsUpdate = true;
+      }
+
+      function syncVisuals() {
+        models.v5.root.visible = state.activeModel === 'v5';
+        models.v6.root.visible = state.activeModel === 'v6';
+
+        ['v5', 'v6'].forEach((key) => {
+          const m = models[key];
+          m.setViewMode(state.xray, state.openTop);
+          m.plugsGroup.visible = state.showPlugs;
+          if (m.coverObj) { m.coverObj.group.visible = state.showCover; }
+          m.updateControls();
+
+          for (let i = 0; i < 8; i++) {
+            const lm = m.swLedMats[i];
+            if (!state.powerOn) {
+              lm.color.setHex(0x334155); lm.emissive.setHex(0x000000); lm.emissiveIntensity = 0;
+            } else if (state.tunerOn && key === 'v6') {
+              const c = state.tunerCents, col = i % 4;
+              if (Math.abs(c) <= 3) { lm.color.setHex(0x22c55e); lm.emissive.setHex(0x22c55e); lm.emissiveIntensity = 2.0; }
+              else if (c < -3 && col < 2) { lm.color.setHex(0xf97316); lm.emissive.setHex(0xf97316); lm.emissiveIntensity = 2.0; }
+              else if (c > 3 && col >= 2) { lm.color.setHex(0xf97316); lm.emissive.setHex(0xf97316); lm.emissiveIntensity = 2.0; }
+              else { lm.color.setHex(0x334155); lm.emissive.setHex(0x000000); lm.emissiveIntensity = 0; }
+            } else {
+              const hex = state.swColors[i];
+              lm.color.setHex(state.swOn[i] ? hex : 0x475569);
+              lm.emissive.setHex(hex);
+              lm.emissiveIntensity = state.swOn[i] ? 1.8 : 0.04;
+            }
+          }
+
+          for (let i = 0; i < 4; i++) {
+            const lm = m.padLedMats[i];
+            if (!state.powerOn) { lm.emissiveIntensity = 0; lm.color.setHex(0x334155); }
+            else if (i < 3) {
+              const hex = state.chMute[i] ? 0xef4444 : 0x22c55e;
+              lm.color.setHex(hex); lm.emissive.setHex(hex); lm.emissiveIntensity = 1.4;
+            } else {
+              lm.color.setHex(0x38bdf8); lm.emissive.setHex(0x38bdf8); lm.emissiveIntensity = 1.4;
+            }
+          }
+          m.knobGroups.forEach((g, i) => { g.rotation.y = state.knobAngles[i]; });
+        });
+
+        const isV5 = state.activeModel === 'v5';
+        document.getElementById('tab-v5').className = 'btn-pill text-xs px-3 py-1.5 rounded-lg border font-bold ' + (isV5 ? 'btn-v5 border-transparent' : 'border-slate-600/60 text-slate-300');
+        document.getElementById('tab-v6').className = 'btn-pill text-xs px-3 py-1.5 rounded-lg border font-bold ' + (!isV5 ? 'btn-v6 border-transparent' : 'border-slate-600/60 text-slate-300');
+        document.getElementById('model-dim-badge').textContent = isV5 ? '215×145×58 mm (PETG+ウォルナット埋込)' : '250×165×70 mm (アルミ＋木)';
+        document.getElementById('panel-title').textContent = isV5 ? 'v5.0 Final 正本シミュレータ' : 'v6.0 改訂案シミュレータ';
+        document.getElementById('v6-options').classList.toggle('hidden', isV5);
+
+        const pBtn = document.getElementById('btn-power');
+        pBtn.textContent = state.powerOn ? '電源 ON' : '電源 OFF';
+        pBtn.className = 'btn-pill py-1.5 px-2 rounded-lg border font-medium ' + (state.powerOn ? 'btn-ok border-transparent' : 'bg-slate-800 text-slate-400 border-slate-600');
+        document.getElementById('m-power').classList.toggle('btn-ok', state.powerOn);
+
+        const rBtn = document.getElementById('btn-rec');
+        rBtn.textContent = state.recMode === 'rec' ? '● REC 録音中' : (state.recMode === 'loop' ? '↻ LOOP 再生中' : 'REC 停止中');
+        rBtn.className = 'btn-pill py-1.5 px-2 rounded-lg border font-medium ' + (state.recMode === 'rec' ? 'btn-danger border-transparent' : (state.recMode === 'loop' ? 'btn-warn border-transparent' : 'border-slate-600/60 text-slate-200'));
+        document.getElementById('btn-ipspage').textContent = 'IPS: ' + state.ipsPageNames[state.ipsPage];
+
+        document.getElementById('btn-plugs').classList.toggle('btn-active', state.showPlugs);
+        document.getElementById('m-plugs').classList.toggle('btn-active', state.showPlugs);
+        document.getElementById('btn-wireless').textContent = '無線3段SW: ' + state.wirelessModes[state.wirelessIdx];
+
+        const badge = document.getElementById('power-badge');
+        if (!state.powerOn) {
+          badge.textContent = 'OFF (BYPASS)';
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300 border border-slate-500';
+        } else if (isV5) {
+          badge.textContent = state.extPower ? 'USB-C 5V' : '6×AA 4.85V';
+          badge.className = state.extPower
+            ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+            : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30';
+        } else {
+          badge.textContent = state.extPower ? 'PD 12V' : 'BAT 9V';
+          badge.className = state.extPower
+            ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+            : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30';
+        }
+
+        document.getElementById('bank-label').textContent = 'BANK ' + state.banks[state.bankIndex] + (state.bankIndex === 2 ? ' (L/R結合)' : ' (独立)');
+        document.getElementById('tuner-controls').classList.toggle('hidden', !state.powerOn);
+        const tBtn = document.getElementById('btn-tuner');
+        tBtn.textContent = state.tunerOn ? 'チューナー ON' : 'チューナー OFF';
+        tBtn.classList.toggle('btn-ok', state.tunerOn && state.powerOn);
+
+        const cRead = document.getElementById('cent-readout');
+        cRead.textContent = (state.tunerCents > 0 ? '+' : '') + state.tunerCents + '¢ (A2)';
+        cRead.className = 'font-mono font-bold ' + (Math.abs(state.tunerCents) <= 3 ? 'text-emerald-400' : 'text-orange-400');
+
+        for (let i = 0; i < 3; i++) {
+          document.getElementById('ui-ch' + (i + 1)).className = 'btn-pill py-1 rounded text-[11px] font-semibold border border-transparent ' +
+            (state.chMute[i] ? 'bg-red-600/80 text-white' : 'btn-ok');
+        }
+
+        const specBox = document.getElementById('spec-box');
+        specBox.innerHTML = isV5
+          ? `<div class="flex justify-between"><span>外形(一体+木)</span><span class="font-mono text-white">215×145×58 mm</span></div>
+             <div class="flex justify-between"><span>木天板埋込</span><span class="font-mono text-amber-300">198×128×2 mm</span></div>
+             <div class="flex justify-between"><span>SWピッチ</span><span class="font-mono text-white">54×45.5 mm (8連)</span></div>
+             <div class="flex justify-between"><span>LED(37球)</span><span class="font-mono text-yellow-300">外周24+SW8+PAD4+LR1</span></div>`
+          : `<div class="flex justify-between"><span>外形(アルミ+木)</span><span class="font-mono text-white">250×165×70 mm</span></div>
+             <div class="flex justify-between"><span>SWピッチ</span><span class="font-mono text-emerald-300">60×58 mm (余裕有)</span></div>
+             <div class="flex justify-between"><span>側面奥SW</span><span class="font-mono text-white">左奥(無線) / 右奥(電源)</span></div>
+             <div class="flex justify-between"><span>吸排気 / ネジ</span><span class="font-mono text-cyan-300">側面吸排気 / M3統一</span></div>`;
+
+        drawIPS();
+      }
+
+      const camTarget = new THREE.Vector3(0, 2.8, 0);
+      const camState = { theta: 0.35, phi: 0.88, radius: 34, targetTheta: 0.35, targetPhi: 0.88, targetRadius: 34 };
+
+      function setCameraPreset(presetId, theta, phi, radius) {
+        camState.targetTheta = theta; camState.targetPhi = phi; camState.targetRadius = radius;
+        ['cam-iso', 'cam-top', 'cam-back', 'cam-left', 'cam-right', 'cam-side'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('btn-active', id === presetId);
+        });
+      }
+
+      let isDragging = false, dragMoved = false, prevX = 0, prevY = 0;
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const tooltip = document.getElementById('tooltip');
+
+      function updatePointer(cx, cy) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((cx - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((cy - rect.top) / rect.height) * 2 + 1;
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        isDragging = true; dragMoved = false; prevX = e.clientX; prevY = e.clientY;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (isDragging) {
+          const dx = e.clientX - prevX, dy = e.clientY - prevY;
+          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+          camState.targetTheta -= dx * 0.008;
+          camState.targetPhi = Math.max(0.08, Math.min(Math.PI / 2 - 0.04, camState.targetPhi - dy * 0.008));
+          prevX = e.clientX; prevY = e.clientY;
+          tooltip.style.opacity = '0';
+          return;
+        }
+        updatePointer(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointer, camera);
+        const m = currentModel();
+        const targets = (state.xray || state.openTop) ? m.intInteractables.concat(m.interactables) : m.interactables;
+        const hits = raycaster.intersectObjects(targets, false);
+        if (hits.length > 0 && hits[0].object.userData && hits[0].object.userData.label) {
+          tooltip.textContent = hits[0].object.userData.label;
+          tooltip.style.left = (e.clientX + 12) + 'px';
+          tooltip.style.top = (e.clientY - 28) + 'px';
+          tooltip.style.opacity = '1';
+          container.style.cursor = 'pointer';
+        } else {
+          tooltip.style.opacity = '0';
+          container.style.cursor = 'grab';
+        }
+      });
+
+      const pressAnims = [];
+      function triggerAction(data) {
+        if (!data || !data.action) return;
+        const statusMsg = document.getElementById('status-msg');
+        if (data.action === 'power') {
+          state.powerOn = !state.powerOn;
+          if (state.powerOn) {
+            state.booting = true;
+            state.bootStart = performance.now();
+            statusMsg.textContent = '起動シーケンス開始：L3トゥルーバイパス → RP2040 UAC1 → migry-dsp → リレー投入...';
+          } else {
+            state.booting = false;
+            statusMsg.textContent = '電源 OFF → 機械式トゥルーバイパス（CH1→L / CH2→R 無損失スルー）';
+          }
+        } else if (data.action === 'rec') {
+          if (!state.powerOn) return;
+          state.recMode = state.recMode === 'off' ? 'rec' : (state.recMode === 'rec' ? 'loop' : 'off');
+          statusMsg.textContent = state.recMode === 'rec' ? 'REC 録音中（赤リング常時点灯）' : (state.recMode === 'loop' ? 'LOOP 再生中（長押しモード：赤リング1Hz点滅）' : 'REC / LOOP 停止');
+        } else if (data.action === 'wireless') {
+          state.wirelessIdx = (state.wirelessIdx + 1) % state.wirelessModes.length;
+          statusMsg.textContent = '無線3段SW → ' + state.wirelessModes[state.wirelessIdx];
+        } else if (data.action === 'sw') {
+          if (!state.powerOn) return;
+          state.swOn[data.idx] = !state.swOn[data.idx];
+          pressAnims.push({ mesh: currentModel().swPlungers[data.idx], restY: data.restY, t: 0 });
+          statusMsg.textContent = `SW${data.idx + 1} (${state.swNames[data.idx]}) → ${state.swOn[data.idx] ? 'ON' : 'OFF'}`;
+        } else if (data.action === 'ch') {
+          if (!state.powerOn) return;
+          state.chMute[data.idx] = !state.chMute[data.idx];
+          statusMsg.textContent = `CH${data.idx + 1} → ${state.chMute[data.idx] ? 'MUTE' : 'ON'}`;
+        } else if (data.action === 'bank') {
+          if (!state.powerOn) return;
+          state.bankIndex = (state.bankIndex + 1) % state.banks.length;
+          statusMsg.textContent = `BANK ${state.banks[state.bankIndex]} へ切替`;
+        } else if (data.action === 'tuner') {
+          if (!state.powerOn) return;
+          state.tunerOn = !state.tunerOn;
+          statusMsg.textContent = state.tunerOn ? 'チューナーON（LED左右ガイド連動）' : 'チューナーOFF';
+        } else if (data.action === 'knob') {
+          if (!state.powerOn) return;
+          state.knobAngles[data.idx] += 0.6;
+          if (data.idx === 0) {
+            state.ipsPage = (state.ipsPage + 1) % 4;
+            statusMsg.textContent = `EC11 Knob 1：IPSページ切替 → ${state.ipsPageNames[state.ipsPage]}`;
+          } else {
+            statusMsg.textContent = 'EC11 Knob 2：パラメータ値を調整';
+          }
+        }
+        syncVisuals();
+      }
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (!dragMoved) {
+          updatePointer(e.clientX, e.clientY);
+          raycaster.setFromCamera(pointer, camera);
+          const m = currentModel();
+          const targets = (state.xray || state.openTop) ? m.intInteractables.concat(m.interactables) : m.interactables;
+          const hits = raycaster.intersectObjects(targets, false);
+          if (hits.length > 0) triggerAction(hits[0].object.userData);
+        }
+      });
+
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camState.targetRadius = Math.max(15, Math.min(62, camState.targetRadius + e.deltaY * 0.02));
+      }, { passive: false });
+
+      document.getElementById('tab-v5').addEventListener('click', () => {
+        state.activeModel = 'v5';
+        document.getElementById('status-msg').textContent = 'v5.0 Final（正本）を表示中（天板オフでシルク印刷PCB・内部配線を確認できます）';
+        syncVisuals();
+      });
+      document.getElementById('tab-v6').addEventListener('click', () => {
+        state.activeModel = 'v6';
+        document.getElementById('status-msg').textContent = 'v6.0 改訂案を表示中（左奥＝無線3段SW、右奥＝電源丸SW、天板オフでPi 4B＋電池室を確認可）';
+        syncVisuals();
+      });
+
+      document.getElementById('cam-iso').addEventListener('click', () => setCameraPreset('cam-iso', 0.35, 0.88, 34));
+      document.getElementById('cam-top').addEventListener('click', () => setCameraPreset('cam-top', 0.0, 0.12, 32));
+      document.getElementById('cam-back').addEventListener('click', () => setCameraPreset('cam-back', Math.PI - 0.12, 1.32, 31));
+      document.getElementById('cam-left').addEventListener('click', () => setCameraPreset('cam-left', -Math.PI / 2, 1.32, 30));
+      document.getElementById('cam-right').addEventListener('click', () => setCameraPreset('cam-right', Math.PI / 2, 1.32, 30));
+      document.getElementById('cam-side').addEventListener('click', () => setCameraPreset('cam-side', Math.PI / 2 + 0.25, 1.28, 32));
+
+      document.getElementById('btn-xray').addEventListener('click', (e) => {
+        state.xray = !state.xray;
+        e.currentTarget.classList.toggle('btn-active', state.xray);
+        document.getElementById('status-msg').textContent = state.xray ? '内部透視ON：基板・IC・Pi・電池・配線にカーソルを合わせると部品名を表示します' : '通常表示に戻しました';
+        syncVisuals();
+      });
+      document.getElementById('btn-opentop').addEventListener('click', (e) => {
+        state.openTop = !state.openTop;
+        if (state.openTop && state.showCover) {
+          state.showCover = false;
+          const cb = document.getElementById('btn-cover');
+          cb.textContent = '保護カバー OFF';
+          cb.classList.remove('btn-ok');
+        }
+        e.currentTarget.classList.toggle('btn-warn', state.openTop);
+        document.getElementById('status-msg').textContent = state.openTop ? '天板オープン（解体表示）：長めのサービスループ配線と着脱式Pi 4B中棚を確認できます' : '天板を閉じました';
+        if (state.openTop) setCameraPreset('cam-iso', 0.85, 0.88, 40);
+        syncVisuals();
+      });
+      document.getElementById('btn-cover').addEventListener('click', (e) => {
+        state.showCover = !state.showCover;
+        if (state.showCover) {
+          if (state.openTop) { state.openTop = false; document.getElementById('btn-opentop').classList.remove('btn-warn'); }
+          if (state.v6Step) { state.v6Step = false; const b = document.getElementById('btn-v6-step'); b.textContent = '上段段差 OFF'; b.classList.remove('btn-active'); }
+          if (state.v6RollBar) { state.v6RollBar = false; const b = document.getElementById('btn-v6-bar'); b.textContent = 'ロールバー OFF'; b.classList.remove('btn-active'); }
+        }
+        e.currentTarget.textContent = state.showCover ? '保護カバー ON' : '保護カバー OFF';
+        e.currentTarget.classList.toggle('btn-ok', state.showCover);
+        if (state.showCover) {
+          ['v5', 'v6'].forEach((k) => { if (models[k].coverObj) models[k].coverObj.group.position.y = 4.5; });
+          setCameraPreset('cam-iso', 0.42, 0.92, 36);
+        }
+        document.getElementById('status-msg').textContent = state.showCover
+          ? (state.activeModel === 'v5'
+            ? 'v5.0 保護カバー装着（220×150×30mm・220mmプリンタ一体造形・スナップロック）'
+            : 'v6.0 最小サイズ保護カバー装着（255×170×26mm・ノブ/SWギリギリ低背・スナップロック）')
+          : '保護カバーを外しました';
+        syncVisuals();
+      });
+      document.getElementById('btn-v6-step').addEventListener('click', (e) => {
+        state.v6Step = !state.v6Step;
+        e.currentTarget.textContent = state.v6Step ? '上段段差 ON' : '上段段差 OFF';
+        e.currentTarget.classList.toggle('btn-active', state.v6Step);
+        syncVisuals();
+      });
+      document.getElementById('btn-v6-bar').addEventListener('click', (e) => {
+        state.v6RollBar = !state.v6RollBar;
+        e.currentTarget.textContent = state.v6RollBar ? 'ロールバー ON' : 'ロールバー OFF';
+        e.currentTarget.classList.toggle('btn-active', state.v6RollBar);
+        syncVisuals();
+      });
+
+      document.getElementById('btn-power').addEventListener('click', () => triggerAction({ action: 'power' }));
+      document.getElementById('m-power').addEventListener('click', () => triggerAction({ action: 'power' }));
+      document.getElementById('btn-rec').addEventListener('click', () => triggerAction({ action: 'rec' }));
+      document.getElementById('btn-wireless').addEventListener('click', () => triggerAction({ action: 'wireless' }));
+
+      function toggleTuner() { triggerAction({ action: 'tuner' }); }
+      document.getElementById('btn-tuner').addEventListener('click', toggleTuner);
+      document.getElementById('m-tuner').addEventListener('click', toggleTuner);
+
+      function togglePlugs() {
+        state.showPlugs = !state.showPlugs;
+        if (state.showPlugs) setCameraPreset('cam-back', Math.PI - 0.25, 1.25, 31);
+        syncVisuals();
+      }
+      document.getElementById('btn-plugs').addEventListener('click', togglePlugs);
+      document.getElementById('m-plugs').addEventListener('click', togglePlugs);
+
+      document.getElementById('btn-ipspage').addEventListener('click', () => {
+        if (!state.powerOn) return;
+        state.tunerOn = false;
+        state.ipsPage = (state.ipsPage + 1) % 4;
+        document.getElementById('status-msg').textContent = 'IPSページ切替 → ' + state.ipsPageNames[state.ipsPage];
+        syncVisuals();
+      });
+      document.getElementById('btn-v6-lift').addEventListener('click', (e) => {
+        state.liftDeck = !state.liftDeck;
+        if (state.liftDeck && !state.openTop && !state.xray) {
+          state.openTop = true;
+          document.getElementById('btn-opentop').classList.add('btn-warn');
+          setCameraPreset('cam-iso', 0.85, 0.88, 40);
+        }
+        e.currentTarget.textContent = state.liftDeck ? 'Pi 4B中棚 戻す' : 'Pi 4B中棚 リフト（電池確認）';
+        e.currentTarget.classList.toggle('btn-warn', state.liftDeck);
+        document.getElementById('status-msg').textContent = state.liftDeck ? 'Pi 4B中棚を手回しネジ2本で持ち上げ：下の10,000mAhモバイルバッテリーへ即アクセス！' : 'Pi 4B中棚を装着位置に戻しました';
+        syncVisuals();
+      });
+
+      function toggleUnplug() {
+        state.extPower = !state.extPower;
+        document.getElementById('btn-unplug').classList.toggle('btn-warn', !state.extPower);
+        document.getElementById('m-unplug').classList.toggle('btn-warn', !state.extPower);
+        document.getElementById('status-msg').textContent = state.extPower
+          ? '外部USB-C再接続：外部電源優先へ自動復帰（電池負荷 0mA）'
+          : '外部ケーブル抜去：無瞬断切替（0ms/20µs未満）で内蔵バッテリー駆動へ移行（音切れゼロ）';
+        syncVisuals();
+      }
+      document.getElementById('btn-unplug').addEventListener('click', toggleUnplug);
+      document.getElementById('btn-reboot').addEventListener('click', () => {
+        state.powerOn = true;
+        state.booting = true;
+        state.bootStart = performance.now();
+        document.getElementById('status-msg').textContent = '起動演出再生中：外周LEDスイープ・PAD順次点灯・SW診断ウェーブ・IPSブートログ...';
+        syncVisuals();
+      });
+      document.getElementById('m-unplug').addEventListener('click', toggleUnplug);
+
+      document.getElementById('tuner-slider').addEventListener('input', (e) => {
+        state.tunerCents = parseInt(e.target.value, 10) || 0;
+        syncVisuals();
+      });
+      document.getElementById('btn-tuner-mute').addEventListener('click', (e) => {
+        state.tunerMute = !state.tunerMute;
+        e.currentTarget.textContent = '出力: ' + (state.tunerMute ? 'MUTE' : 'THRU');
+        syncVisuals();
+      });
+      [0, 1, 2].forEach((i) => {
+        document.getElementById('ui-ch' + (i + 1)).addEventListener('click', () => triggerAction({ action: 'ch', idx: i }));
+      });
+      document.getElementById('ui-bank').addEventListener('click', () => triggerAction({ action: 'bank' }));
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      let rafId = null;
+      function animate() {
+        rafId = requestAnimationFrame(animate);
+        camState.theta += (camState.targetTheta - camState.theta) * 0.1;
+        camState.phi += (camState.targetPhi - camState.phi) * 0.1;
+        camState.radius += (camState.targetRadius - camState.radius) * 0.1;
+
+        camera.position.x = camTarget.x + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta);
+        camera.position.y = camTarget.y + camState.radius * Math.cos(camState.phi);
+        camera.position.z = camTarget.z + camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta);
+        camera.lookAt(camTarget);
+
+        ['v5', 'v6'].forEach((k) => {
+          const m = models[k];
+          if (m.extPlug) {
+            const tz = state.extPower ? (-m.D / 2 - 0.1) : (-m.D / 2 - 3.6);
+            m.extPlug.position.z += (tz - m.extPlug.position.z) * 0.14;
+          }
+          if (m.coverObj && m.coverObj.group.visible) {
+            m.coverObj.group.position.y += (0 - m.coverObj.group.position.y) * 0.16;
+          }
+          if (m.piDeckGroup) {
+            const targetLift = state.liftDeck ? 3.8 : 0.0;
+            m.piDeckGroup.position.y += (targetLift - m.piDeckGroup.position.y) * 0.14;
+          }
+          if (state.powerOn && !state.booting && state.recMode === 'loop' && m.recRingMat) {
+            const pulse = Math.sin(performance.now() * 0.00628) > 0 ? 2.5 : 0.15;
+            m.recRingMat.emissiveIntensity = pulse;
+          }
+        });
+
+        for (let i = pressAnims.length - 1; i >= 0; i--) {
+          const a = pressAnims[i];
+          a.t += 0.16;
+          if (a.t >= Math.PI) {
+            a.mesh.position.y = a.restY;
+            pressAnims.splice(i, 1);
+          } else {
+            a.mesh.position.y = a.restY - Math.sin(a.t) * 0.35;
+          }
+        }
+        // Live Boot Animation (IPS + Perimeter 24 LED chase + PAD1-4 + SW1-8 wave + Power Ring pulse)
+        if (state.powerOn && state.booting) {
+          const elapsed = (performance.now() - state.bootStart) / 1000;
+          const p = Math.min(1, elapsed / state.bootDuration);
+          drawIPS(p);
+          const m = currentModel();
+          // Power blue ring soft breathing during boot
+          if (m.pwrRingMat) m.pwrRingMat.emissiveIntensity = 1.0 + Math.sin(elapsed * 10) * 0.9;
+          if (m.topPwrLedMat) m.topPwrLedMat.emissiveIntensity = 1.0 + Math.sin(elapsed * 10) * 0.9;
+          // v5.0 Perimeter 24 WS2812B LED clockwise chase -> emerald ready flash
+          if (m.perimeterLedMats) {
+            const total = m.perimeterLedMats.length;
+            const head = (elapsed * 22) % total;
+            m.perimeterLedMats.forEach((item, idx) => {
+              if (p > 0.88) {
+                item.mat.color.setHex(0x22c55e); item.mat.emissive.setHex(0x22c55e); item.mat.emissiveIntensity = 2.4;
+              } else {
+                const dist = Math.min(Math.abs(idx - head), total - Math.abs(idx - head));
+                const glow = Math.max(0, 1 - dist / 4.0);
+                item.mat.color.setHex(glow > 0.2 ? 0x38bdf8 : 0x1e293b);
+                item.mat.emissive.setHex(0x38bdf8);
+                item.mat.emissiveIntensity = glow * 2.4;
+              }
+            });
+          }
+          // PAD1-4 sequential light-up (0.25 .. 0.60)
+          m.padLedMats.forEach((lm, idx) => {
+            const on = p >= (0.22 + idx * 0.09);
+            const hex = idx < 3 ? 0x22c55e : 0x38bdf8;
+            lm.color.setHex(on ? hex : 0x334155);
+            lm.emissive.setHex(hex);
+            lm.emissiveIntensity = on ? 2.0 : 0.0;
+          });
+          // SW1-8 diagnostic wave (0.48 .. 0.88) -> emerald flash -> settle
+          m.swLedMats.forEach((lm, idx) => {
+            if (p > 0.88) {
+              lm.color.setHex(0x22c55e); lm.emissive.setHex(0x22c55e); lm.emissiveIntensity = 2.4;
+            } else if (p > 0.45) {
+              const wave = (p - 0.45) / 0.43 * 8;
+              const lit = idx <= wave;
+              const hex = state.swColors[idx];
+              lm.color.setHex(lit ? hex : 0x334155);
+              lm.emissive.setHex(hex);
+              lm.emissiveIntensity = lit ? 2.2 : 0.0;
+            } else {
+              lm.color.setHex(0x334155); lm.emissive.setHex(0x000000); lm.emissiveIntensity = 0;
+            }
+          });
+          if (p >= 1) {
+            state.booting = false;
+            document.getElementById('status-msg').textContent = '起動完了！DSP_READY（リレーON・往復6.2ms）';
+            syncVisuals();
+          }
+        }
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        state.booting = true;
+        state.bootStart = performance.now();
+        syncVisuals();
+        if (rafId) cancelAnimationFrame(rafId);
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
