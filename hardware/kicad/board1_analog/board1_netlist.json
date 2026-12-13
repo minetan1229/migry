@@ -1,0 +1,1912 @@
+{
+  "schema_version": "1.0",
+  "project": "migry v6.0",
+  "board": "board1_analog",
+  "revision": "v6.0-rev1",
+  "spec_refs": [
+    "docs/WIRING_NETLIST.md",
+    "docs/BOM_AND_PROCUREMENT.md"
+  ],
+  "pcb_design_rules": {
+    "layers": 4,
+    "stackup": [
+      "L1 (F.Cu): Analog/Digital Signal & Power Routing",
+      "L2 (In1.Cu): Split Reference Plane (AGND / DGND / PGND Kelvin Star)",
+      "L3 (In2.Cu): Power Planes (9V_A, 5V_A, 3V3_A, 5V_D, V_BUS_9V)",
+      "L4 (B.Cu): Secondary Signal & PGND High-Current Return"
+    ],
+    "board_size_mm": [98.0, 95.0],
+    "thickness_mm": 1.6,
+    "copper_oz": 1.0,
+    "min_trace_mm": 0.25,
+    "power_trace_mm": 2.0,
+    "analog_power_trace_mm": 0.8,
+    "min_clearance_mm": 0.20,
+    "via_diameter_mm": 0.60,
+    "via_drill_mm": 0.30,
+    "power_via_diameter_mm": 0.80,
+    "power_via_drill_mm": 0.40,
+    "edge_clearance_mm": 0.50,
+    "mounting_holes": "4x M3 NPTH (drill 3.2mm, pad 6.0mm, isolated from GND)",
+    "kelvin_star_ground": {
+      "parent_hub": "C_5VD_BULK:2 (PGND)",
+      "audio_star_point": "NT2 (DGND <-> AGND directly under U1/U2/U3)",
+      "branch_tie": "NT1 (PGND -> DGND single dedicated Kelvin branch)"
+    }
+  },
+  "power_rails": [
+    {
+      "net": "V_BUS_9V",
+      "nominal_v": 8.5,
+      "domain": "power",
+      "sources": ["J_SW_PWR:2"],
+      "notes": "Post-OR (SB540x2), post-polyfuse (F1 3A), post-SW_PWR, TVS-clamped (SMBJ12A) main bus"
+    },
+    {
+      "net": "5V_D",
+      "nominal_v": 5.0,
+      "domain": "digital_power",
+      "sources": ["M_DCDC1:4"],
+      "notes": "5V/3A sync buck output for Pi 4B, RP2040-Zero, 37x WS2812B, and K1 relay coil"
+    },
+    {
+      "net": "9V_A",
+      "nominal_v": 8.5,
+      "domain": "analog",
+      "sources": ["FB1:2"],
+      "notes": "Ferrite-isolated analog 9V for NJM4556AD and NJM2732D"
+    },
+    {
+      "net": "5V_A",
+      "nominal_v": 5.0,
+      "domain": "analog",
+      "sources": ["U_REG5A:2"],
+      "notes": "TA4805S (1:IN, 2:OUT, 3:GND) with mandatory 33uF electrolytic; MCP6022 5.5V max strictly enforced"
+    },
+    {
+      "net": "3V3_A",
+      "nominal_v": 3.3,
+      "domain": "analog",
+      "sources": ["U_REG33A:3"],
+      "notes": "NJM2845DL1-33 (1:VIN, 2:GND, 3:VOUT) 2-stage LDO for PCM1808 VDD, PCM5102A, OSC1"
+    },
+    {
+      "net": "VREF_2V5",
+      "nominal_v": 2.5,
+      "domain": "analog",
+      "sources": ["R_VREF25_ISO:2"],
+      "notes": "Buffered 5V_A/2 reference via U6A (NJM2732D) + 100 ohm isolation resistor"
+    },
+    {
+      "net": "VREF_4V5",
+      "nominal_v": 4.25,
+      "domain": "analog",
+      "sources": ["U6:7"],
+      "notes": "Buffered 9V_A/2 virtual ground via U6B (NJM2732D) for HP amp"
+    }
+  ],
+  "components": [
+    {
+      "designator": "J_USB_PD",
+      "value": "JST-XH-2P",
+      "part_number": "B2B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "USB-C PD 9V panel input harness (H_PWR_IN #1)",
+      "pins": {
+        "1": {"name": "VBUS_IN", "type": "power_out", "net": "USB_PD_VBUS_RAW"},
+        "2": {"name": "PGND", "type": "power_in", "net": "PGND"}
+      }
+    },
+    {
+      "designator": "M_PD1",
+      "value": "CH224K_PD9V",
+      "part_number": "CH224K-MODULE-9V",
+      "footprint": "Migry_Modules:CH224K_PD_Module_4P",
+      "category": "Module",
+      "description": "USB-C PD 9V trigger module with Power Good output",
+      "pins": {
+        "1": {"name": "VBUS_IN", "type": "power_in", "net": "USB_PD_VBUS_RAW"},
+        "2": {"name": "VBUS_9V_OUT", "type": "power_out", "net": "PD_9V_OUT"},
+        "3": {"name": "GND", "type": "power_in", "net": "PGND"},
+        "4": {"name": "PG", "type": "open_collector", "net": "PD_PG"}
+      }
+    },
+    {
+      "designator": "J_DC_IN",
+      "value": "JST-XH-2P",
+      "part_number": "B2B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "DC 9V panel input harness (H_PWR_IN #2, polarity-corrected)",
+      "pins": {
+        "1": {"name": "DC_9V", "type": "power_out", "net": "DC_9V_IN"},
+        "2": {"name": "PGND", "type": "power_in", "net": "PGND"}
+      }
+    },
+    {
+      "designator": "D1",
+      "value": "SB540",
+      "part_number": "SB540",
+      "footprint": "Diode_THT:D_DO-201AD_P15.24mm_Horizontal",
+      "category": "Diode",
+      "description": "Schottky OR diode 40V 5A (USB-C PD path)",
+      "pins": {
+        "1": {"name": "A", "type": "passive", "net": "PD_9V_OUT"},
+        "2": {"name": "K", "type": "passive", "net": "V_OR_9V"}
+      }
+    },
+    {
+      "designator": "D2",
+      "value": "SB540",
+      "part_number": "SB540",
+      "footprint": "Diode_THT:D_DO-201AD_P15.24mm_Horizontal",
+      "category": "Diode",
+      "description": "Schottky OR diode 40V 5A (DC 9V path)",
+      "pins": {
+        "1": {"name": "A", "type": "passive", "net": "DC_9V_IN"},
+        "2": {"name": "K", "type": "passive", "net": "V_OR_9V"}
+      }
+    },
+    {
+      "designator": "F1",
+      "value": "3A_PTC",
+      "part_number": "RXEF300",
+      "footprint": "Fuse:Fuse_Bourns_MF-R300",
+      "category": "Fuse",
+      "description": "3A 30V resettable polyfuse",
+      "pins": {
+        "1": {"name": "IN", "type": "passive", "net": "V_OR_9V"},
+        "2": {"name": "OUT", "type": "passive", "net": "V_FUSED_9V"}
+      }
+    },
+    {
+      "designator": "J_SW_PWR",
+      "value": "JST-XH-2P",
+      "part_number": "B2B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "Main power switch harness (H_PWR_IN #3, series after F1)",
+      "pins": {
+        "1": {"name": "SW_IN", "type": "passive", "net": "V_FUSED_9V"},
+        "2": {"name": "SW_OUT", "type": "power_out", "net": "V_BUS_9V"}
+      }
+    },
+    {
+      "designator": "D3",
+      "value": "SMBJ12A",
+      "part_number": "SMBJ12A",
+      "footprint": "Diode_SMD:D_SMB",
+      "category": "Diode",
+      "description": "12V unidirectional TVS surge suppressor",
+      "pins": {
+        "1": {"name": "K", "type": "passive", "net": "V_BUS_9V"},
+        "2": {"name": "A", "type": "passive", "net": "PGND"}
+      }
+    },
+    {
+      "designator": "R_DCDC_EN",
+      "value": "10k",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "Pull-up for DC-DC EN (allows DC-only operation alongside CH224K PG)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "V_BUS_9V"},
+        "2": {"name": "2", "type": "passive", "net": "PD_PG"}
+      }
+    },
+    {
+      "designator": "M_DCDC1",
+      "value": "BUCK_5V_3A",
+      "part_number": "SYNC-BUCK-5V3A-EN",
+      "footprint": "Migry_Modules:Buck_5V3A_Module_5P",
+      "category": "Module",
+      "description": "5V/3A synchronous buck DC-DC module with EN pin",
+      "pins": {
+        "1": {"name": "VIN", "type": "power_in", "net": "V_BUS_9V"},
+        "2": {"name": "GND_IN", "type": "power_in", "net": "PGND"},
+        "3": {"name": "EN", "type": "input", "net": "PD_PG"},
+        "4": {"name": "VOUT", "type": "power_out", "net": "5V_D"},
+        "5": {"name": "GND_OUT", "type": "power_in", "net": "PGND"}
+      }
+    },
+    {
+      "designator": "C_5VD_BULK",
+      "value": "1000uF/16V",
+      "part_number": "EEU-FR1C102",
+      "footprint": "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm",
+      "category": "Capacitor",
+      "description": "Low-ESR bulk output cap on 5V_D (PGND Kelvin parent hub)",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "5V_D"},
+        "2": {"name": "-", "type": "passive", "net": "PGND"}
+      }
+    },
+    {
+      "designator": "C_5VD_DEC",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "5V_D high-frequency decoupling cap",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_D"},
+        "2": {"name": "2", "type": "passive", "net": "PGND"}
+      }
+    },
+    {
+      "designator": "NT1",
+      "value": "NetTie_2",
+      "part_number": "NET_TIE_2",
+      "footprint": "NetTie:NetTie-2_SMD_Pad2.0mm",
+      "category": "NetTie",
+      "description": "Kelvin branch tie from PGND parent hub to audio star DGND",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "PGND"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "NT2",
+      "value": "NetTie_2",
+      "part_number": "NET_TIE_2",
+      "footprint": "NetTie:NetTie-2_SMD_Pad2.0mm",
+      "category": "NetTie",
+      "description": "1-point audio star tie between DGND and AGND under PCM1808/PCM5102A",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DGND"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "FB1",
+      "value": "600R@100MHz_2A",
+      "part_number": "BLM21PG601SN1D",
+      "footprint": "Inductor_SMD:L_0805_2012Metric",
+      "category": "FerriteBead",
+      "description": "Ferrite bead isolating 9V_A from V_BUS_9V",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "V_BUS_9V"},
+        "2": {"name": "2", "type": "power_out", "net": "9V_A"}
+      }
+    },
+    {
+      "designator": "C_9VA_BULK",
+      "value": "100uF/16V",
+      "part_number": "EEU-FM1C101",
+      "footprint": "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm",
+      "category": "Capacitor",
+      "description": "9V_A bulk electrolytic filter",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "9V_A"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_9VA_DEC",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "9V_A ceramic decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "9V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "U_REG5A",
+      "value": "TA4805S",
+      "part_number": "TA4805S",
+      "footprint": "Package_TO_SOT_THT:TO-220F-3_Vertical",
+      "category": "Regulator",
+      "description": "5V 1A LDO for 5V_A (CRITICAL PINOUT: 1:IN, 2:OUT, 3:GND)",
+      "attributes": {
+        "pinout_verified": "1:IN, 2:OUT, 3:GND",
+        "requires_output_electrolytic_uf_min": 33
+      },
+      "pins": {
+        "1": {"name": "IN", "type": "power_in", "net": "V_BUS_9V"},
+        "2": {"name": "OUT", "type": "power_out", "net": "5V_A"},
+        "3": {"name": "GND", "type": "power_in", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_5VA_IN1",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "TA4805S input bulk capacitor",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "V_BUS_9V"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_5VA_IN2",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "TA4805S input ceramic decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "V_BUS_9V"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_5VA_OUT1",
+      "value": "33uF/16V",
+      "part_number": "ECA-1CM330",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "MANDATORY >=33uF aluminum electrolytic on TA4805S output for loop stability",
+      "attributes": {"dielectric": "electrolytic", "capacitance_uf": 33.0},
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "5V_A"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_5VA_OUT2",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "TA4805S output ceramic decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "U_REG33A",
+      "value": "NJM2845DL1-33",
+      "part_number": "NJM2845DL1-33",
+      "footprint": "Package_TO_SOT_SMD:TO-252-2",
+      "category": "Regulator",
+      "description": "3.3V 800mA LDO for 3V3_A (1:VIN, 2:GND, 3:VOUT)",
+      "attributes": {
+        "pinout_verified": "1:VIN, 2:GND, 3:VOUT"
+      },
+      "pins": {
+        "1": {"name": "VIN", "type": "power_in", "net": "5V_A"},
+        "2": {"name": "GND", "type": "power_in", "net": "AGND"},
+        "3": {"name": "VOUT", "type": "power_out", "net": "3V3_A"}
+      }
+    },
+    {
+      "designator": "C_33A_IN1",
+      "value": "1uF",
+      "part_number": "CL10A105KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "NJM2845DL1-33 input capacitor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_33A_IN2",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "NJM2845DL1-33 input HF decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_33A_OUT1",
+      "value": "100uF/10V",
+      "part_number": "ECA-1AM101",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "3V3_A bulk output electrolytic",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_33A_OUT2",
+      "value": "2.2uF",
+      "part_number": "CL10A225KP8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "3V3_A ceramic stability capacitor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "OSC1",
+      "value": "12.288MHz",
+      "part_number": "SG-8002DC-12.288M",
+      "footprint": "Oscillator:Oscillator_SMD_SeikoEpson_SG8002CE-4Pin_3.2x2.5mm",
+      "category": "Oscillator",
+      "description": "12.288 MHz 3.3V CMOS master clock oscillator (Board 1 local only)",
+      "pins": {
+        "1": {"name": "OE", "type": "input", "net": "3V3_A"},
+        "2": {"name": "GND", "type": "power_in", "net": "DGND"},
+        "3": {"name": "OUT", "type": "output", "net": "MCLK_12M288"},
+        "4": {"name": "VDD", "type": "power_in", "net": "3V3_A"}
+      }
+    },
+    {
+      "designator": "C_OSC1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "OSC1 VDD decoupling to DGND",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "R_MCLK1",
+      "value": "33R",
+      "part_number": "RC0603FR-0733RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "Series damping resistor for U1 SCKI",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "MCLK_12M288"},
+        "2": {"name": "2", "type": "passive", "net": "MCLK_U1"}
+      }
+    },
+    {
+      "designator": "R_MCLK2",
+      "value": "33R",
+      "part_number": "RC0603FR-0733RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "Series damping resistor for U2 SCKI",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "MCLK_12M288"},
+        "2": {"name": "2", "type": "passive", "net": "MCLK_U2"}
+      }
+    },
+    {
+      "designator": "U1",
+      "value": "PCM1808",
+      "part_number": "PCM1808PWR",
+      "footprint": "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+      "category": "IC",
+      "description": "Stereo 24-bit ADC #1 (CH1/CH2, 256fs Master: MD0=H, MD1=H, FMT=L)",
+      "attributes": {"role": "ADC_MASTER_256FS"},
+      "pins": {
+        "1": {"name": "VREF", "type": "passive", "net": "U1_VREF"},
+        "2": {"name": "AGND", "type": "power_in", "net": "AGND"},
+        "3": {"name": "VCC", "type": "power_in", "net": "5V_A"},
+        "4": {"name": "VDD", "type": "power_in", "net": "3V3_A"},
+        "5": {"name": "DGND", "type": "power_in", "net": "DGND"},
+        "6": {"name": "SCKI", "type": "input", "net": "MCLK_U1"},
+        "7": {"name": "LRCK", "type": "output", "net": "I2S_LRCK_INT"},
+        "8": {"name": "BCK", "type": "output", "net": "I2S_BCK_INT"},
+        "9": {"name": "DOUT", "type": "output", "net": "I2S_DIN1_INT"},
+        "10": {"name": "MD0", "type": "input", "net": "3V3_A"},
+        "11": {"name": "MD1", "type": "input", "net": "3V3_A"},
+        "12": {"name": "FMT", "type": "input", "net": "DGND"},
+        "13": {"name": "VINL", "type": "input", "net": "ADC_IN_CH1"},
+        "14": {"name": "VINR", "type": "input", "net": "ADC_IN_CH2"}
+      }
+    },
+    {
+      "designator": "C_U1_VREF1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U1 VREF HF bypass",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "U1_VREF"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U1_VREF2",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "U1 VREF bulk bypass",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "U1_VREF"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U1_VCC1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U1 VCC decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U1_VCC2",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "U1 VCC bulk decoupling",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "5V_A"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U1_VDD1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U1 VDD decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "C_U1_VDD2",
+      "value": "10uF/10V",
+      "part_number": "CL10A106KP8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U1 VDD bulk decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "U2",
+      "value": "PCM1808",
+      "part_number": "PCM1808PWR",
+      "footprint": "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+      "category": "IC",
+      "description": "Stereo 24-bit ADC #2 (CH3, Slave: MD0=L, MD1=L, FMT=L, VINR=VREF_2V5)",
+      "attributes": {"role": "ADC_SLAVE"},
+      "pins": {
+        "1": {"name": "VREF", "type": "passive", "net": "U2_VREF"},
+        "2": {"name": "AGND", "type": "power_in", "net": "AGND"},
+        "3": {"name": "VCC", "type": "power_in", "net": "5V_A"},
+        "4": {"name": "VDD", "type": "power_in", "net": "3V3_A"},
+        "5": {"name": "DGND", "type": "power_in", "net": "DGND"},
+        "6": {"name": "SCKI", "type": "input", "net": "MCLK_U2"},
+        "7": {"name": "LRCK", "type": "input", "net": "I2S_LRCK_INT"},
+        "8": {"name": "BCK", "type": "input", "net": "I2S_BCK_INT"},
+        "9": {"name": "DOUT", "type": "output", "net": "I2S_DIN2_INT"},
+        "10": {"name": "MD0", "type": "input", "net": "DGND"},
+        "11": {"name": "MD1", "type": "input", "net": "DGND"},
+        "12": {"name": "FMT", "type": "input", "net": "DGND"},
+        "13": {"name": "VINL", "type": "input", "net": "ADC_IN_CH3"},
+        "14": {"name": "VINR", "type": "input", "net": "VREF_2V5"}
+      }
+    },
+    {
+      "designator": "C_U2_VREF1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U2 VREF HF bypass",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "U2_VREF"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U2_VREF2",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "U2 VREF bulk bypass",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "U2_VREF"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U2_VCC1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U2 VCC decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U2_VCC2",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "U2 VCC bulk decoupling",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "5V_A"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U2_VDD1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U2 VDD decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "C_U2_VDD2",
+      "value": "10uF/10V",
+      "part_number": "CL10A106KP8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U2 VDD bulk decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "U3",
+      "value": "PCM5102A",
+      "part_number": "PCM5102APWR",
+      "footprint": "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm",
+      "category": "IC",
+      "description": "Stereo 32-bit DAC (SCK=DGND internal PLL, XSMT 2.2k+10k PD, NO 1uF cap)",
+      "attributes": {"role": "DAC_STEREO"},
+      "pins": {
+        "1": {"name": "CPVDD", "type": "power_in", "net": "3V3_A"},
+        "2": {"name": "CAPP", "type": "passive", "net": "DAC_CAPP"},
+        "3": {"name": "CPGND", "type": "power_in", "net": "AGND"},
+        "4": {"name": "CAPM", "type": "passive", "net": "DAC_CAPM"},
+        "5": {"name": "VNEG", "type": "passive", "net": "DAC_VNEG"},
+        "6": {"name": "OUTL", "type": "output", "net": "DAC_OUT_L_RAW"},
+        "7": {"name": "OUTR", "type": "output", "net": "DAC_OUT_R_RAW"},
+        "8": {"name": "AVDD", "type": "power_in", "net": "3V3_A"},
+        "9": {"name": "AGND", "type": "power_in", "net": "AGND"},
+        "10": {"name": "DEMP", "type": "input", "net": "DGND"},
+        "11": {"name": "FLT", "type": "input", "net": "DGND"},
+        "12": {"name": "SCK", "type": "input", "net": "DGND"},
+        "13": {"name": "BCK", "type": "input", "net": "I2S_BCK_INT"},
+        "14": {"name": "DIN", "type": "input", "net": "I2S_DOUT_INT"},
+        "15": {"name": "LRCK", "type": "input", "net": "I2S_LRCK_INT"},
+        "16": {"name": "FMT", "type": "input", "net": "DGND"},
+        "17": {"name": "XSMT", "type": "input", "net": "DAC_XSMT"},
+        "18": {"name": "LDOO", "type": "power_out", "net": "DAC_LDOO"},
+        "19": {"name": "DGND", "type": "power_in", "net": "DGND"},
+        "20": {"name": "DVDD", "type": "power_in", "net": "3V3_A"}
+      }
+    },
+    {
+      "designator": "C_U3_CPVDD",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "PCM5102A CPVDD decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U3_CP",
+      "value": "2.2uF",
+      "part_number": "CL10B225KP8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "PCM5102A charge pump flying cap (X7R)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_CAPP"},
+        "2": {"name": "2", "type": "passive", "net": "DAC_CAPM"}
+      }
+    },
+    {
+      "designator": "C_U3_VNEG",
+      "value": "2.2uF",
+      "part_number": "CL10B225KP8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "PCM5102A VNEG filter cap (X7R)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_VNEG"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U3_AVDD1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "PCM5102A AVDD decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U3_AVDD2",
+      "value": "10uF/10V",
+      "part_number": "CL10A106KP8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "PCM5102A AVDD bulk decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U3_LDOO1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "PCM5102A internal LDOO HF bypass",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_LDOO"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "C_U3_LDOO2",
+      "value": "1uF",
+      "part_number": "CL10A105KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "PCM5102A internal LDOO stability cap",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_LDOO"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "C_U3_DVDD",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "PCM5102A DVDD decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "3V3_A"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "R_XSMT_SER",
+      "value": "2.2k",
+      "part_number": "RC0603FR-072K2L",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "XSMT series resistor from J_SIG CTRL_XSMT (NO 1uF cap on XSMT)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CTRL_XSMT"},
+        "2": {"name": "2", "type": "passive", "net": "DAC_XSMT"}
+      }
+    },
+    {
+      "designator": "R_XSMT_PD",
+      "value": "10k",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "XSMT pull-down to DGND (forces mute at power-up)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_XSMT"},
+        "2": {"name": "2", "type": "passive", "net": "DGND"}
+      }
+    },
+    {
+      "designator": "R_DAC_L",
+      "value": "470R",
+      "part_number": "RC0603FR-07470RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "DAC L output LPF series resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_OUT_L_RAW"},
+        "2": {"name": "2", "type": "passive", "net": "DAC_OUT_L"}
+      }
+    },
+    {
+      "designator": "C_DAC_L",
+      "value": "2.2nF",
+      "part_number": "CL10C222JB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "DAC L output LPF shunt cap (C0G)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_OUT_L"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "R_DAC_R",
+      "value": "470R",
+      "part_number": "RC0603FR-07470RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "DAC R output LPF series resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_OUT_R_RAW"},
+        "2": {"name": "2", "type": "passive", "net": "DAC_OUT_R"}
+      }
+    },
+    {
+      "designator": "C_DAC_R",
+      "value": "2.2nF",
+      "part_number": "CL10C222JB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "DAC R output LPF shunt cap (C0G)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_OUT_R"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "U4",
+      "value": "MCP6022-I/P",
+      "part_number": "MCP6022-I/P",
+      "footprint": "Package_DIP:DIP-8_W7.62mm",
+      "category": "IC",
+      "description": "Dual rail-to-rail op-amp CH1/CH2 1M input buffer (5V_A ONLY, MAX 5.5V)",
+      "attributes": {"max_supply_v": 5.5},
+      "pins": {
+        "1": {"name": "OUTA", "type": "output", "net": "CH1_BUF_OUT"},
+        "2": {"name": "INA-", "type": "input", "net": "CH1_BUF_OUT"},
+        "3": {"name": "INA+", "type": "input", "net": "IN1_BUF_IN"},
+        "4": {"name": "VSS", "type": "power_in", "net": "AGND"},
+        "5": {"name": "INB+", "type": "input", "net": "IN2_BUF_IN"},
+        "6": {"name": "INB-", "type": "input", "net": "CH2_BUF_OUT"},
+        "7": {"name": "OUTB", "type": "output", "net": "CH2_BUF_OUT"},
+        "8": {"name": "VDD", "type": "power_in", "net": "5V_A"}
+      }
+    },
+    {
+      "designator": "C_U4",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U4 5V_A decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "U5",
+      "value": "MCP6022-I/P",
+      "part_number": "MCP6022-I/P",
+      "footprint": "Package_DIP:DIP-8_W7.62mm",
+      "category": "IC",
+      "description": "Dual rail-to-rail op-amp CH3 1M buffer + unused U5B follower (5V_A ONLY, MAX 5.5V)",
+      "attributes": {"max_supply_v": 5.5},
+      "pins": {
+        "1": {"name": "OUTA", "type": "output", "net": "CH3_BUF_OUT"},
+        "2": {"name": "INA-", "type": "input", "net": "CH3_BUF_OUT"},
+        "3": {"name": "INA+", "type": "input", "net": "IN3_BUF_IN"},
+        "4": {"name": "VSS", "type": "power_in", "net": "AGND"},
+        "5": {"name": "INB+", "type": "input", "net": "VREF_2V5"},
+        "6": {"name": "INB-", "type": "input", "net": "U5B_OUT"},
+        "7": {"name": "OUTB", "type": "output", "net": "U5B_OUT"},
+        "8": {"name": "VDD", "type": "power_in", "net": "5V_A"}
+      }
+    },
+    {
+      "designator": "C_U5",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U5 5V_A decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "U6",
+      "value": "NJM2732D",
+      "part_number": "NJM2732D",
+      "footprint": "Package_DIP:DIP-8_W7.62mm",
+      "category": "IC",
+      "description": "Dual op-amp VREF_2V5 and VREF_4V5 buffer (9V_A powered)",
+      "pins": {
+        "1": {"name": "OUTA", "type": "output", "net": "VREF_2V5_RAW"},
+        "2": {"name": "INA-", "type": "input", "net": "VREF_2V5_RAW"},
+        "3": {"name": "INA+", "type": "input", "net": "VREF_2V5_DIV"},
+        "4": {"name": "V-", "type": "power_in", "net": "AGND"},
+        "5": {"name": "INB+", "type": "input", "net": "VREF_4V5_DIV"},
+        "6": {"name": "INB-", "type": "input", "net": "VREF_4V5"},
+        "7": {"name": "OUTB", "type": "power_out", "net": "VREF_4V5"},
+        "8": {"name": "V+", "type": "power_in", "net": "9V_A"}
+      }
+    },
+    {
+      "designator": "C_U6",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U6 9V_A decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "9V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "R_VREF25_TOP",
+      "value": "10k_1%",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "VREF_2V5 divider upper 10k 1%",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "5V_A"},
+        "2": {"name": "2", "type": "passive", "net": "VREF_2V5_DIV"}
+      }
+    },
+    {
+      "designator": "R_VREF25_BOT",
+      "value": "10k_1%",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "VREF_2V5 divider lower 10k 1%",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "VREF_2V5_DIV"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_VREF25_1",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "VREF_2V5 divider noise filter",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "VREF_2V5_DIV"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_VREF25_2",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "VREF_2V5 divider HF bypass",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "VREF_2V5_DIV"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "R_VREF25_ISO",
+      "value": "100R",
+      "part_number": "RC0603FR-07100RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "VREF_2V5 capacitive load isolation resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "VREF_2V5_RAW"},
+        "2": {"name": "2", "type": "power_out", "net": "VREF_2V5"}
+      }
+    },
+    {
+      "designator": "R_VREF45_TOP",
+      "value": "10k_1%",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "VREF_4V5 divider upper 10k 1%",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "9V_A"},
+        "2": {"name": "2", "type": "passive", "net": "VREF_4V5_DIV"}
+      }
+    },
+    {
+      "designator": "R_VREF45_BOT",
+      "value": "10k_1%",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "VREF_4V5 divider lower 10k 1%",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "VREF_4V5_DIV"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_VREF45_1",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "VREF_4V5 divider noise filter",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "VREF_4V5_DIV"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_VREF45_2",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "VREF_4V5 divider HF bypass",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "VREF_4V5_DIV"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "U7",
+      "value": "NJM4556AD",
+      "part_number": "NJM4556AD",
+      "footprint": "Package_DIP:DIP-8_W7.62mm",
+      "category": "IC",
+      "description": "High-current dual headphone amp (+/-70mA, 9V_A powered)",
+      "pins": {
+        "1": {"name": "OUTA", "type": "output", "net": "HP_OUT_L"},
+        "2": {"name": "INA-", "type": "input", "net": "HP_OUT_L"},
+        "3": {"name": "INA+", "type": "input", "net": "HP_IN_L"},
+        "4": {"name": "V-", "type": "power_in", "net": "AGND"},
+        "5": {"name": "INB+", "type": "input", "net": "HP_IN_R"},
+        "6": {"name": "INB-", "type": "input", "net": "HP_OUT_R"},
+        "7": {"name": "OUTB", "type": "output", "net": "HP_OUT_R"},
+        "8": {"name": "V+", "type": "power_in", "net": "9V_A"}
+      }
+    },
+    {
+      "designator": "C_U7_1",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "U7 HF decoupling",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "9V_A"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_U7_2",
+      "value": "100uF/16V",
+      "part_number": "EEU-FM1C101",
+      "footprint": "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm",
+      "category": "Capacitor",
+      "description": "U7 bulk decoupling for headphone drive current",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "9V_A"},
+        "2": {"name": "-", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_HP_IN_L",
+      "value": "1uF",
+      "part_number": "ECQ-E1105KF",
+      "footprint": "Capacitor_THT:C_Rect_L7.2mm_W3.5mm_P5.00mm_FKS2_FKP2_MKS2_MKP2",
+      "category": "Capacitor",
+      "description": "HP L AC coupling cap",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_OUT_L"},
+        "2": {"name": "2", "type": "passive", "net": "HP_IN_L"}
+      }
+    },
+    {
+      "designator": "R_HP_BIAS_L",
+      "value": "100k",
+      "part_number": "RC0603FR-07100KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "HP L bias to VREF_4V5",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "HP_IN_L"},
+        "2": {"name": "2", "type": "passive", "net": "VREF_4V5"}
+      }
+    },
+    {
+      "designator": "C_HP_OUT_L",
+      "value": "220uF/16V",
+      "part_number": "ECA-1CM221",
+      "footprint": "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm",
+      "category": "Capacitor",
+      "description": "HP L output DC blocking electrolytic",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "HP_OUT_L"},
+        "2": {"name": "-", "type": "passive", "net": "HP_OUT_L_AC"}
+      }
+    },
+    {
+      "designator": "R_HP_OUT_L",
+      "value": "10R",
+      "part_number": "RC0805FR-0710RL",
+      "footprint": "Resistor_SMD:R_0805_2012Metric",
+      "category": "Resistor",
+      "description": "HP L output protection resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "HP_OUT_L_AC"},
+        "2": {"name": "2", "type": "passive", "net": "JACK_HP_L"}
+      }
+    },
+    {
+      "designator": "C_HP_IN_R",
+      "value": "1uF",
+      "part_number": "ECQ-E1105KF",
+      "footprint": "Capacitor_THT:C_Rect_L7.2mm_W3.5mm_P5.00mm_FKS2_FKP2_MKS2_MKP2",
+      "category": "Capacitor",
+      "description": "HP R AC coupling cap",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "DAC_OUT_R"},
+        "2": {"name": "2", "type": "passive", "net": "HP_IN_R"}
+      }
+    },
+    {
+      "designator": "R_HP_BIAS_R",
+      "value": "100k",
+      "part_number": "RC0603FR-07100KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "HP R bias to VREF_4V5",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "HP_IN_R"},
+        "2": {"name": "2", "type": "passive", "net": "VREF_4V5"}
+      }
+    },
+    {
+      "designator": "C_HP_OUT_R",
+      "value": "220uF/16V",
+      "part_number": "ECA-1CM221",
+      "footprint": "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm",
+      "category": "Capacitor",
+      "description": "HP R output DC blocking electrolytic",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "HP_OUT_R"},
+        "2": {"name": "-", "type": "passive", "net": "HP_OUT_R_AC"}
+      }
+    },
+    {
+      "designator": "R_HP_OUT_R",
+      "value": "10R",
+      "part_number": "RC0805FR-0710RL",
+      "footprint": "Resistor_SMD:R_0805_2012Metric",
+      "category": "Resistor",
+      "description": "HP R output protection resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "HP_OUT_R_AC"},
+        "2": {"name": "2", "type": "passive", "net": "JACK_HP_R"}
+      }
+    },
+    {
+      "designator": "U8",
+      "value": "CPC1017N",
+      "part_number": "CPC1017NTR",
+      "footprint": "Package_SO:SOP-4_3.8x4.1mm_P2.54mm",
+      "category": "OptoRelay",
+      "description": "CH1 PhotoMOS PAD relay (-12.7dB, AQY212EH compatible)",
+      "pins": {
+        "1": {"name": "LED_A", "type": "input", "net": "PAD1_LED_A"},
+        "2": {"name": "LED_K", "type": "input", "net": "DGND"},
+        "3": {"name": "OUT1", "type": "passive", "net": "PAD1_SW"},
+        "4": {"name": "OUT2", "type": "passive", "net": "VREF_2V5"}
+      }
+    },
+    {
+      "designator": "U9",
+      "value": "CPC1017N",
+      "part_number": "CPC1017NTR",
+      "footprint": "Package_SO:SOP-4_3.8x4.1mm_P2.54mm",
+      "category": "OptoRelay",
+      "description": "CH2 PhotoMOS PAD relay (-12.7dB, AQY212EH compatible)",
+      "pins": {
+        "1": {"name": "LED_A", "type": "input", "net": "PAD2_LED_A"},
+        "2": {"name": "LED_K", "type": "input", "net": "DGND"},
+        "3": {"name": "OUT1", "type": "passive", "net": "PAD2_SW"},
+        "4": {"name": "OUT2", "type": "passive", "net": "VREF_2V5"}
+      }
+    },
+    {
+      "designator": "U10",
+      "value": "CPC1017N",
+      "part_number": "CPC1017NTR",
+      "footprint": "Package_SO:SOP-4_3.8x4.1mm_P2.54mm",
+      "category": "OptoRelay",
+      "description": "CH3 PhotoMOS PAD relay (-12.7dB, AQY212EH compatible)",
+      "pins": {
+        "1": {"name": "LED_A", "type": "input", "net": "PAD3_LED_A"},
+        "2": {"name": "LED_K", "type": "input", "net": "DGND"},
+        "3": {"name": "OUT1", "type": "passive", "net": "PAD3_SW"},
+        "4": {"name": "OUT2", "type": "passive", "net": "VREF_2V5"}
+      }
+    },
+    {
+      "designator": "R_PAD1_LED",
+      "value": "560R",
+      "part_number": "RC0603FR-07560RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH1 PhotoMOS LED current limiter (~3.75mA @ 3.3V)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CTRL_PAD1"},
+        "2": {"name": "2", "type": "passive", "net": "PAD1_LED_A"}
+      }
+    },
+    {
+      "designator": "R_PAD2_LED",
+      "value": "560R",
+      "part_number": "RC0603FR-07560RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH2 PhotoMOS LED current limiter (~3.75mA @ 3.3V)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CTRL_PAD2"},
+        "2": {"name": "2", "type": "passive", "net": "PAD2_LED_A"}
+      }
+    },
+    {
+      "designator": "R_PAD3_LED",
+      "value": "560R",
+      "part_number": "RC0603FR-07560RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH3 PhotoMOS LED current limiter (~3.75mA @ 3.3V)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CTRL_PAD3"},
+        "2": {"name": "2", "type": "passive", "net": "PAD3_LED_A"}
+      }
+    },
+    {
+      "designator": "C_IN1_AC",
+      "value": "0.47uF",
+      "part_number": "ECQ-E1474KF",
+      "footprint": "Capacitor_THT:C_Rect_L7.2mm_W2.5mm_P5.00mm_FKS2_FKP2_MKS2_MKP2",
+      "category": "Capacitor",
+      "description": "CH1 input AC coupling film cap",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH1_BUF_IN"},
+        "2": {"name": "2", "type": "passive", "net": "CH1_AC"}
+      }
+    },
+    {
+      "designator": "R_IN1_BIAS",
+      "value": "1M",
+      "part_number": "RC0603FR-071ML",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH1 1M high-Z input bias to VREF_2V5",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH1_AC"},
+        "2": {"name": "2", "type": "passive", "net": "VREF_2V5"}
+      }
+    },
+    {
+      "designator": "R_IN1_SER",
+      "value": "33k_1%",
+      "part_number": "RC0603FR-0733KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH1 input protection & PAD upper divider resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH1_AC"},
+        "2": {"name": "2", "type": "passive", "net": "IN1_BUF_IN"}
+      }
+    },
+    {
+      "designator": "R_PAD1_ATT",
+      "value": "10k_1%",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH1 PAD lower divider resistor (-12.67dB)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "IN1_BUF_IN"},
+        "2": {"name": "2", "type": "passive", "net": "PAD1_SW"}
+      }
+    },
+    {
+      "designator": "D_CLAMP1",
+      "value": "BAT54S",
+      "part_number": "BAT54S",
+      "footprint": "Package_TO_SOT_SMD:SOT-23",
+      "category": "Diode",
+      "description": "CH1 input clamp diode to 5V_A/AGND",
+      "pins": {
+        "1": {"name": "A1", "type": "passive", "net": "AGND"},
+        "2": {"name": "K2", "type": "passive", "net": "5V_A"},
+        "3": {"name": "COM", "type": "passive", "net": "IN1_BUF_IN"}
+      }
+    },
+    {
+      "designator": "C_ADC1_AC",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "CH1 buffer-to-ADC coupling cap",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "CH1_BUF_OUT"},
+        "2": {"name": "-", "type": "passive", "net": "CH1_ADC_AC"}
+      }
+    },
+    {
+      "designator": "R_ADC1_LPF",
+      "value": "100R",
+      "part_number": "RC0603FR-07100RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH1 anti-aliasing LPF resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH1_ADC_AC"},
+        "2": {"name": "2", "type": "passive", "net": "ADC_IN_CH1"}
+      }
+    },
+    {
+      "designator": "C_ADC1_LPF",
+      "value": "2.2nF",
+      "part_number": "CL10C222JB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "CH1 anti-aliasing LPF cap (C0G)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "ADC_IN_CH1"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_IN2_AC",
+      "value": "0.47uF",
+      "part_number": "ECQ-E1474KF",
+      "footprint": "Capacitor_THT:C_Rect_L7.2mm_W2.5mm_P5.00mm_FKS2_FKP2_MKS2_MKP2",
+      "category": "Capacitor",
+      "description": "CH2 input AC coupling film cap",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "JACK_IN2"},
+        "2": {"name": "2", "type": "passive", "net": "CH2_AC"}
+      }
+    },
+    {
+      "designator": "R_IN2_BIAS",
+      "value": "1M",
+      "part_number": "RC0603FR-071ML",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH2 1M high-Z input bias to VREF_2V5",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH2_AC"},
+        "2": {"name": "2", "type": "passive", "net": "VREF_2V5"}
+      }
+    },
+    {
+      "designator": "R_IN2_SER",
+      "value": "33k_1%",
+      "part_number": "RC0603FR-0733KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH2 input protection & PAD upper divider resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH2_AC"},
+        "2": {"name": "2", "type": "passive", "net": "IN2_BUF_IN"}
+      }
+    },
+    {
+      "designator": "R_PAD2_ATT",
+      "value": "10k_1%",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH2 PAD lower divider resistor (-12.67dB)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "IN2_BUF_IN"},
+        "2": {"name": "2", "type": "passive", "net": "PAD2_SW"}
+      }
+    },
+    {
+      "designator": "D_CLAMP2",
+      "value": "BAT54S",
+      "part_number": "BAT54S",
+      "footprint": "Package_TO_SOT_SMD:SOT-23",
+      "category": "Diode",
+      "description": "CH2 input clamp diode to 5V_A/AGND",
+      "pins": {
+        "1": {"name": "A1", "type": "passive", "net": "AGND"},
+        "2": {"name": "K2", "type": "passive", "net": "5V_A"},
+        "3": {"name": "COM", "type": "passive", "net": "IN2_BUF_IN"}
+      }
+    },
+    {
+      "designator": "C_ADC2_AC",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "CH2 buffer-to-ADC coupling cap",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "CH2_BUF_OUT"},
+        "2": {"name": "-", "type": "passive", "net": "CH2_ADC_AC"}
+      }
+    },
+    {
+      "designator": "R_ADC2_LPF",
+      "value": "100R",
+      "part_number": "RC0603FR-07100RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH2 anti-aliasing LPF resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH2_ADC_AC"},
+        "2": {"name": "2", "type": "passive", "net": "ADC_IN_CH2"}
+      }
+    },
+    {
+      "designator": "C_ADC2_LPF",
+      "value": "2.2nF",
+      "part_number": "CL10C222JB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "CH2 anti-aliasing LPF cap (C0G)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "ADC_IN_CH2"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "C_IN3_AC",
+      "value": "0.47uF",
+      "part_number": "ECQ-E1474KF",
+      "footprint": "Capacitor_THT:C_Rect_L7.2mm_W2.5mm_P5.00mm_FKS2_FKP2_MKS2_MKP2",
+      "category": "Capacitor",
+      "description": "CH3 input AC coupling film cap",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "JACK_IN3"},
+        "2": {"name": "2", "type": "passive", "net": "CH3_AC"}
+      }
+    },
+    {
+      "designator": "R_IN3_BIAS",
+      "value": "1M",
+      "part_number": "RC0603FR-071ML",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH3 1M high-Z input bias to VREF_2V5",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH3_AC"},
+        "2": {"name": "2", "type": "passive", "net": "VREF_2V5"}
+      }
+    },
+    {
+      "designator": "R_IN3_SER",
+      "value": "33k_1%",
+      "part_number": "RC0603FR-0733KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH3 input protection & PAD upper divider resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH3_AC"},
+        "2": {"name": "2", "type": "passive", "net": "IN3_BUF_IN"}
+      }
+    },
+    {
+      "designator": "R_PAD3_ATT",
+      "value": "10k_1%",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH3 PAD lower divider resistor (-12.67dB)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "IN3_BUF_IN"},
+        "2": {"name": "2", "type": "passive", "net": "PAD3_SW"}
+      }
+    },
+    {
+      "designator": "D_CLAMP3",
+      "value": "BAT54S",
+      "part_number": "BAT54S",
+      "footprint": "Package_TO_SOT_SMD:SOT-23",
+      "category": "Diode",
+      "description": "CH3 input clamp diode to 5V_A/AGND",
+      "pins": {
+        "1": {"name": "A1", "type": "passive", "net": "AGND"},
+        "2": {"name": "K2", "type": "passive", "net": "5V_A"},
+        "3": {"name": "COM", "type": "passive", "net": "IN3_BUF_IN"}
+      }
+    },
+    {
+      "designator": "C_ADC3_AC",
+      "value": "10uF/16V",
+      "part_number": "ECA-1CM100",
+      "footprint": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+      "category": "Capacitor",
+      "description": "CH3 buffer-to-ADC coupling cap",
+      "pins": {
+        "1": {"name": "+", "type": "passive", "net": "CH3_BUF_OUT"},
+        "2": {"name": "-", "type": "passive", "net": "CH3_ADC_AC"}
+      }
+    },
+    {
+      "designator": "R_ADC3_LPF",
+      "value": "100R",
+      "part_number": "RC0603FR-07100RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "CH3 anti-aliasing LPF resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CH3_ADC_AC"},
+        "2": {"name": "2", "type": "passive", "net": "ADC_IN_CH3"}
+      }
+    },
+    {
+      "designator": "C_ADC3_LPF",
+      "value": "2.2nF",
+      "part_number": "CL10C222JB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "CH3 anti-aliasing LPF cap (C0G)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "ADC_IN_CH3"},
+        "2": {"name": "2", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "K1",
+      "value": "941H-2C-5D",
+      "part_number": "941H-2C-5D",
+      "footprint": "Relay_THT:Relay_DPDT_HFD2_10Pin",
+      "category": "Relay",
+      "description": "DPDT 5V true bypass relay (5V_D/PGND coil domain)",
+      "pins": {
+        "1": {"name": "COIL+", "type": "power_in", "net": "5V_D"},
+        "3": {"name": "NC1", "type": "passive", "net": "BYPASS_LINK"},
+        "4": {"name": "COM1", "type": "passive", "net": "JACK_IN1"},
+        "5": {"name": "NO1", "type": "passive", "net": "CH1_BUF_IN"},
+        "6": {"name": "NO2", "type": "passive", "net": "DAC_OUT_L"},
+        "7": {"name": "COM2", "type": "passive", "net": "JACK_OUT_L"},
+        "8": {"name": "NC2", "type": "passive", "net": "BYPASS_LINK"},
+        "10": {"name": "COIL-", "type": "passive", "net": "RELAY_COIL_N"}
+      }
+    },
+    {
+      "designator": "D_FLY1",
+      "value": "1N4148",
+      "part_number": "1N4148W",
+      "footprint": "Diode_SMD:D_SOD-123",
+      "category": "Diode",
+      "description": "Flyback diode across K1 coil",
+      "pins": {
+        "1": {"name": "K", "type": "passive", "net": "5V_D"},
+        "2": {"name": "A", "type": "passive", "net": "RELAY_COIL_N"}
+      }
+    },
+    {
+      "designator": "Q1",
+      "value": "2SC1815",
+      "part_number": "2SC1815-GR",
+      "footprint": "Package_TO_SOT_THT:TO-92_Inline",
+      "category": "Transistor",
+      "description": "NPN relay low-side driver (emitter direct to PGND parent hub)",
+      "pins": {
+        "1": {"name": "E", "type": "power_in", "net": "PGND"},
+        "2": {"name": "C", "type": "open_collector", "net": "RELAY_COIL_N"},
+        "3": {"name": "B", "type": "input", "net": "Q1_BASE"}
+      }
+    },
+    {
+      "designator": "R_RLY_B",
+      "value": "1.5k",
+      "part_number": "RC0603FR-071K5L",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "Q1 base series resistor",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "CTRL_RELAY"},
+        "2": {"name": "2", "type": "passive", "net": "Q1_BASE"}
+      }
+    },
+    {
+      "designator": "R_RLY_PD",
+      "value": "10k",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "Q1 base pull-down to PGND (forces mechanical bypass at power-up)",
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "Q1_BASE"},
+        "2": {"name": "2", "type": "passive", "net": "PGND"}
+      }
+    },
+    {
+      "designator": "R_ISO1",
+      "value": "150R",
+      "part_number": "RC0603FR-07150RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "BackPowerGuard",
+      "description": "J_SIG I2S_BCK back-power guard (or SN74AXC4T774 Ioff buffer)",
+      "attributes": {"guard_type": "series_resistor_150R", "alternative": "SN74AXC4T774"},
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "I2S_BCK_INT"},
+        "2": {"name": "2", "type": "passive", "net": "I2S_BCK"}
+      }
+    },
+    {
+      "designator": "R_ISO2",
+      "value": "150R",
+      "part_number": "RC0603FR-07150RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "BackPowerGuard",
+      "description": "J_SIG I2S_LRCK back-power guard (or SN74AXC4T774 Ioff buffer)",
+      "attributes": {"guard_type": "series_resistor_150R", "alternative": "SN74AXC4T774"},
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "I2S_LRCK_INT"},
+        "2": {"name": "2", "type": "passive", "net": "I2S_LRCK"}
+      }
+    },
+    {
+      "designator": "R_ISO3",
+      "value": "150R",
+      "part_number": "RC0603FR-07150RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "BackPowerGuard",
+      "description": "J_SIG I2S_DIN1 back-power guard (or SN74AXC4T774 Ioff buffer)",
+      "attributes": {"guard_type": "series_resistor_150R", "alternative": "SN74AXC4T774"},
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "I2S_DIN1_INT"},
+        "2": {"name": "2", "type": "passive", "net": "I2S_DIN1"}
+      }
+    },
+    {
+      "designator": "R_ISO4",
+      "value": "150R",
+      "part_number": "RC0603FR-07150RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "BackPowerGuard",
+      "description": "J_SIG I2S_DIN2 back-power guard (or SN74AXC4T774 Ioff buffer)",
+      "attributes": {"guard_type": "series_resistor_150R", "alternative": "SN74AXC4T774"},
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "I2S_DIN2_INT"},
+        "2": {"name": "2", "type": "passive", "net": "I2S_DIN2"}
+      }
+    },
+    {
+      "designator": "R_ISO5",
+      "value": "150R",
+      "part_number": "RC0603FR-07150RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "BackPowerGuard",
+      "description": "J_SIG I2S_DOUT back-power guard (or SN74AXC4T774 Ioff buffer)",
+      "attributes": {"guard_type": "series_resistor_150R", "alternative": "SN74AXC4T774"},
+      "pins": {
+        "1": {"name": "1", "type": "passive", "net": "I2S_DOUT_INT"},
+        "2": {"name": "2", "type": "passive", "net": "I2S_DOUT"}
+      }
+    },
+    {
+      "designator": "J_IN1",
+      "value": "JST-XH-2P",
+      "part_number": "B2B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "CH1 audio input harness (H_AUD_IN #1)",
+      "pins": {
+        "1": {"name": "TIP", "type": "passive", "net": "JACK_IN1"},
+        "2": {"name": "SLEEVE", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "J_IN2",
+      "value": "JST-XH-2P",
+      "part_number": "B2B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "CH2 audio input harness (H_AUD_IN #2)",
+      "pins": {
+        "1": {"name": "TIP", "type": "passive", "net": "JACK_IN2"},
+        "2": {"name": "SLEEVE", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "J_IN3",
+      "value": "JST-XH-2P",
+      "part_number": "B2B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "CH3 audio input harness (H_AUD_IN #3)",
+      "pins": {
+        "1": {"name": "TIP", "type": "passive", "net": "JACK_IN3"},
+        "2": {"name": "SLEEVE", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "J_OUT_L",
+      "value": "JST-XH-2P",
+      "part_number": "B2B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "Line Out L harness (H_AUD_OUT #1, via K1 bypass relay)",
+      "pins": {
+        "1": {"name": "TIP", "type": "passive", "net": "JACK_OUT_L"},
+        "2": {"name": "SLEEVE", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "J_OUT_R",
+      "value": "JST-XH-2P",
+      "part_number": "B2B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "Line Out R harness (H_AUD_OUT #2)",
+      "pins": {
+        "1": {"name": "TIP", "type": "passive", "net": "DAC_OUT_R"},
+        "2": {"name": "SLEEVE", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "J_HP_OUT",
+      "value": "JST-XH-3P",
+      "part_number": "B3B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "Headphone stereo output harness (H_AUD_OUT #3)",
+      "pins": {
+        "1": {"name": "L", "type": "passive", "net": "JACK_HP_L"},
+        "2": {"name": "R", "type": "passive", "net": "JACK_HP_R"},
+        "3": {"name": "AGND", "type": "passive", "net": "AGND"}
+      }
+    },
+    {
+      "designator": "J_PWR",
+      "value": "JST-XH-4P",
+      "part_number": "B4B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical",
+      "category": "BoardToBoard",
+      "description": "Board 1 -> Board 2 power connector (H_B2B_PWR, 5V_D x2, PGND x2)",
+      "pins": {
+        "1": {"name": "5V_D_1", "type": "power_out", "net": "5V_D"},
+        "2": {"name": "5V_D_2", "type": "power_out", "net": "5V_D"},
+        "3": {"name": "PGND_1", "type": "power_in", "net": "PGND"},
+        "4": {"name": "PGND_2", "type": "power_in", "net": "PGND"}
+      }
+    },
+    {
+      "designator": "J_SIG",
+      "value": "IDC-2x8-16P",
+      "part_number": "DC3-16P",
+      "footprint": "Connector_IDC:IDC-Header_2x08_P2.54mm_Vertical",
+      "category": "BoardToBoard",
+      "description": "Board 1 <-> Board 2 signal box header (H_B2B_SIG, odd/even DGND on 2,4,6,8,10,16)",
+      "pins": {
+        "1": {"name": "I2S_BCK", "type": "output", "net": "I2S_BCK"},
+        "2": {"name": "DGND_1", "type": "power_in", "net": "DGND"},
+        "3": {"name": "I2S_LRCK", "type": "output", "net": "I2S_LRCK"},
+        "4": {"name": "DGND_2", "type": "power_in", "net": "DGND"},
+        "5": {"name": "I2S_DIN1", "type": "output", "net": "I2S_DIN1"},
+        "6": {"name": "DGND_3", "type": "power_in", "net": "DGND"},
+        "7": {"name": "I2S_DIN2", "type": "output", "net": "I2S_DIN2"},
+        "8": {"name": "DGND_4", "type": "power_in", "net": "DGND"},
+        "9": {"name": "I2S_DOUT", "type": "input", "net": "I2S_DOUT"},
+        "10": {"name": "DGND_5", "type": "power_in", "net": "DGND"},
+        "11": {"name": "CTRL_RELAY", "type": "input", "net": "CTRL_RELAY"},
+        "12": {"name": "CTRL_XSMT", "type": "input", "net": "CTRL_XSMT"},
+        "13": {"name": "CTRL_PAD1", "type": "input", "net": "CTRL_PAD1"},
+        "14": {"name": "CTRL_PAD2", "type": "input", "net": "CTRL_PAD2"},
+        "15": {"name": "CTRL_PAD3", "type": "input", "net": "CTRL_PAD3"},
+        "16": {"name": "DGND_6", "type": "power_in", "net": "DGND"}
+      }
+    }
+  ],
+  "nets": {
+    "USB_PD_VBUS_RAW": {"class": "power", "domain": "power"},
+    "PD_9V_OUT": {"class": "power", "domain": "power"},
+    "DC_9V_IN": {"class": "power", "domain": "power"},
+    "V_OR_9V": {"class": "power", "domain": "power"},
+    "V_FUSED_9V": {"class": "power", "domain": "power"},
+    "V_BUS_9V": {"class": "power", "domain": "power"},
+    "PD_PG": {"class": "control", "domain": "power"},
+    "5V_D": {"class": "power", "domain": "digital_power"},
+    "PGND": {"class": "ground", "domain": "power"},
+    "DGND": {"class": "ground", "domain": "digital"},
+    "AGND": {"class": "ground", "domain": "analog"},
+    "9V_A": {"class": "power", "domain": "analog"},
+    "5V_A": {"class": "power", "domain": "analog"},
+    "3V3_A": {"class": "power", "domain": "analog"},
+    "VREF_2V5_DIV": {"class": "analog", "domain": "analog"},
+    "VREF_2V5_RAW": {"class": "analog", "domain": "analog"},
+    "VREF_2V5": {"class": "analog", "domain": "analog"},
+    "VREF_4V5_DIV": {"class": "analog", "domain": "analog"},
+    "VREF_4V5": {"class": "analog", "domain": "analog"},
+    "MCLK_12M288": {"class": "clock", "domain": "digital"},
+    "MCLK_U1": {"class": "clock", "domain": "digital"},
+    "MCLK_U2": {"class": "clock", "domain": "digital"},
+    "U1_VREF": {"class": "analog", "domain": "analog"},
+    "U2_VREF": {"class": "analog", "domain": "analog"},
+    "I2S_BCK_INT": {"class": "i2s", "domain": "digital"},
+    "I2S_LRCK_INT": {"class": "i2s", "domain": "digital"},
+    "I2S_DIN1_INT": {"class": "i2s", "domain": "digital"},
+    "I2S_DIN2_INT": {"class": "i2s", "domain": "digital"},
+    "I2S_DOUT_INT": {"class": "i2s", "domain": "digital"},
+    "I2S_BCK": {"class": "i2s", "domain": "interface"},
+    "I2S_LRCK": {"class": "i2s", "domain": "interface"},
+    "I2S_DIN1": {"class": "i2s", "domain": "interface"},
+    "I2S_DIN2": {"class": "i2s", "domain": "interface"},
+    "I2S_DOUT": {"class": "i2s", "domain": "interface"},
+    "DAC_CAPP": {"class": "analog", "domain": "analog"},
+    "DAC_CAPM": {"class": "analog", "domain": "analog"},
+    "DAC_VNEG": {"class": "analog", "domain": "analog"},
+    "DAC_LDOO": {"class": "power", "domain": "digital"},
+    "DAC_XSMT": {"class": "control", "domain": "digital"},
+    "DAC_OUT_L_RAW": {"class": "analog", "domain": "analog"},
+    "DAC_OUT_R_RAW": {"class": "analog", "domain": "analog"},
+    "DAC_OUT_L": {"class": "analog", "domain": "analog"},
+    "DAC_OUT_R": {"class": "analog", "domain": "analog"},
+    "JACK_IN1": {"class": "analog", "domain": "analog"},
+    "JACK_IN2": {"class": "analog", "domain": "analog"},
+    "JACK_IN3": {"class": "analog", "domain": "analog"},
+    "JACK_OUT_L": {"class": "analog", "domain": "analog"},
+    "BYPASS_LINK": {"class": "analog", "domain": "analog"},
+    "CH1_BUF_IN": {"class": "analog", "domain": "analog"},
+    "CH1_AC": {"class": "analog", "domain": "analog"},
+    "IN1_BUF_IN": {"class": "analog", "domain": "analog"},
+    "PAD1_SW": {"class": "analog", "domain": "analog"},
+    "PAD1_LED_A": {"class": "control", "domain": "digital"},
+    "CH1_BUF_OUT": {"class": "analog", "domain": "analog"},
+    "CH1_ADC_AC": {"class": "analog", "domain": "analog"},
+    "ADC_IN_CH1": {"class": "analog", "domain": "analog"},
+    "CH2_AC": {"class": "analog", "domain": "analog"},
+    "IN2_BUF_IN": {"class": "analog", "domain": "analog"},
+    "PAD2_SW": {"class": "analog", "domain": "analog"},
+    "PAD2_LED_A": {"class": "control", "domain": "digital"},
+    "CH2_BUF_OUT": {"class": "analog", "domain": "analog"},
+    "CH2_ADC_AC": {"class": "analog", "domain": "analog"},
+    "ADC_IN_CH2": {"class": "analog", "domain": "analog"},
+    "CH3_AC": {"class": "analog", "domain": "analog"},
+    "IN3_BUF_IN": {"class": "analog", "domain": "analog"},
+    "PAD3_SW": {"class": "analog", "domain": "analog"},
+    "PAD3_LED_A": {"class": "control", "domain": "digital"},
+    "CH3_BUF_OUT": {"class": "analog", "domain": "analog"},
+    "CH3_ADC_AC": {"class": "analog", "domain": "analog"},
+    "ADC_IN_CH3": {"class": "analog", "domain": "analog"},
+    "U5B_OUT": {"class": "analog", "domain": "analog"},
+    "HP_IN_L": {"class": "analog", "domain": "analog"},
+    "HP_OUT_L": {"class": "analog", "domain": "analog"},
+    "HP_OUT_L_AC": {"class": "analog", "domain": "analog"},
+    "JACK_HP_L": {"class": "analog", "domain": "analog"},
+    "HP_IN_R": {"class": "analog", "domain": "analog"},
+    "HP_OUT_R": {"class": "analog", "domain": "analog"},
+    "HP_OUT_R_AC": {"class": "analog", "domain": "analog"},
+    "JACK_HP_R": {"class": "analog", "domain": "analog"},
+    "RELAY_COIL_N": {"class": "control", "domain": "power"},
+    "Q1_BASE": {"class": "control", "domain": "power"},
+    "CTRL_RELAY": {"class": "control", "domain": "interface"},
+    "CTRL_XSMT": {"class": "control", "domain": "interface"},
+    "CTRL_PAD1": {"class": "control", "domain": "interface"},
+    "CTRL_PAD2": {"class": "control", "domain": "interface"},
+    "CTRL_PAD3": {"class": "control", "domain": "interface"}
+  }
+}

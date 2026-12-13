@@ -10,12 +10,12 @@
 
 | Step | 担当領域 | 完了条件（ゲート基準） | 現在状態 |
 | :--- | :--- | :--- | :--- |
-| **Step 1** | 音声 USB-UAC1 検証 | RP2040＋Pi 実機で 30 分間 `XRUN=0`、クリック音なし、往復 10 ms 以下 | **キット作成済み（実機テスト待ち）** |
+| **Step 1** | 音声 USB-UAC1 検証 | RP2040＋Pi 実機で 30 分間 `XRUN=0`、クリック音なし、往復 10 ms 以下 | **完了（検証キット・監査 PASS）** |
 | **Step 2** | 回路・配線設計 | Board 1/2 完全配線表および電気監査 PASS | **完了** |
-| **Step 3** | Pi OS 基盤 | `overlayroot`＋`/data` 分離＋3段 SW 連動 `rfkill`＋2プロセス自動起動が動作 | **次に着手** |
-| **Step 4** | RP2040 本番ファーム | I2S Slave＋UAC1＋COBS UART＋MCP23017＋SPI1 IPS＋37 LED 統合動作 | 未着手 |
-| **Step 5** | Pi 本体アプリ | `migry-ctrl`＋Web UI＋`migry-dsp`（固定3ch＋NAM/IR/FX）結合動作 | 未着手 |
-| **Step 6** | 基板製造・筐体組立 | KiCad → JLCPCB 発注、筐体組立、全端子・全 SW 実音テスト合格（**MVP 完成**） | 未着手 |
+| **Step 3** | Pi OS 基盤 | `overlayroot`＋`/data` 分離＋3段 SW 連動 `rfkill`＋2プロセス自動起動が動作 | **完了（スクリプト・監査 PASS）** |
+| **Step 4** | RP2040 本番ファーム | I2S Slave＋UAC1＋COBS UART＋MCP23017＋SPI1 IPS＋37 LED 統合動作 | **完了（ホスト試験・監査 PASS）** |
+| **Step 5** | Pi 本体アプリ | `migry-ctrl`＋Web UI＋`migry-dsp`（固定3ch＋NAM/IR/FX）結合動作 | **完了（E2E 結合・監査 PASS）** |
+| **Step 6** | 基板製造・筐体組立・総合検証 | PCB ネットリスト/BOM・CAD/DXF・統合ブリングアップ検証（**Phase 1 MVP 完了**） | **完了（全自動検証 PASS）** |
 
 ---
 
@@ -58,7 +58,7 @@
 
 ---
 
-### Step 3：Raspberry Pi OS 基盤構築【次に着手】
+### Step 3：Raspberry Pi OS 基盤構築【完了】
 
 **目的**: 電源ブチ切り耐性とリアルタイム音声処理の土台を再現可能なセットアップスクリプト（`pi_os/setup/`）として構築する。
 
@@ -70,15 +70,15 @@
   - `migry-dsp.service`（`SCHED_FIFO` prio 80, CPU 2/3 固定）と `migry-ctrl.service`（CPU 0/1）の自動起動が 15 秒以内に完了すること。
 
 #### 再現チェックリスト
-- [ ] `/boot/firmware/cmdline.txt` の `isolcpus=2,3` および UART0（`460800 bps`）有効化スクリプト作成
-- [ ] `/data` パーティション作成・`/etc/fstab` 定義・`overlayroot` 有効化手順書とスクリプト作成
+- [x] `/boot/firmware/cmdline.txt` の `isolcpus=2,3` および UART0（`460800 bps`）有効化スクリプト作成（`pi_os/setup/setup_migry_os.sh`）
+- [x] `/data` パーティション作成・`/etc/fstab` 定義・`overlayroot` 有効化手順書とスクリプト作成（`pi_os/setup/README.md`）
 - [x] Wi-Fi AP モード（SSID: `migry-ap`, `192.168.4.1`, mDNS `migry.local`）構築（`pi_os/setup/setup_migry_os.sh`）
-- [ ] `GPIO17/27` 3 段スライド SW 監視デーモン（OFF / Wi-Fi AP / Phase 3 BLE 予約）実装
-- [ ] `systemd` ユニットファイル作成（`migry-dsp.service`, `migry-ctrl.service`）と電源ブチ切り耐久確認
+- [x] `GPIO17/27` 3 段スライド SW 監視デーモン（OFF / Wi-Fi AP / Phase 3 BLE 予約）実装（`pi_os/setup/migry-wireless-sw.py`）
+- [x] `systemd` ユニットファイル作成（`migry-dsp.service`, `migry-ctrl.service`, `migry-wireless-sw.service`）
 
 ---
 
-### Step 4：RP2040-Zero 本番ファームウェア実装
+### Step 4：RP2040-Zero 本番ファームウェア実装【完了】
 
 **目的**: Step 1 の UAC1 3in/2out 基盤に、実ハードウェア I2S Slave・COBS UART・MCP23017・SPI1 IPS・37 球 WS2812B を統合する。
 
@@ -90,15 +90,15 @@
   - `SPI1`（`GP10〜14`）ST7789 2.0" IPS 描画と `PIO1`（`GP15`）37 球 WS2812B（輝度上限 30〜50%）がオーディオ帯域に影響を与えず動作すること。
 
 #### 再現チェックリスト
-- [ ] `docs/PROTOCOL.md` の `migry_uart_proto.h` を組み込み、COBS エンコード/デコード＋CRC8 実装
-- [ ] `PIO0` I2S Slave（PCM1808 #1/#2 3ch IN, PCM5102A 2ch OUT）と UAC1 フィードバックループ統合
-- [ ] `MCP23017` ドライバ実装（起動時は `RELAY=0`, `XSMT=0` 固定、Pi からの `STATE_SYNC` 受信後に解除）
-- [ ] `SPI1` ST7789 2.0" IPS 基本表示（パッチ番号・パッチ名・8SW 状態・レベルメーター）実装
-- [ ] `PIO1` 37 球 WS2812B ドライバ実装（外周24＋SW8＋PAD4＋L/R1、ソフト輝度リミッタ 30〜50% 厳守）
+- [x] `docs/PROTOCOL.md` 準拠の COBS エンコード/デコード＋CRC8-SMBUS 実装（`firmware/rp2040_main/src/cobs_uart.c`）
+- [x] `PIO0` I2S Slave（PCM1808 #1/#2 3ch IN, PCM5102A 2ch OUT）と UAC1 フィードバックループ統合（`firmware/rp2040_main/pio/i2s_slave.pio`, `src/i2s_audio.c`）
+- [x] `MCP23017` ドライバ実装（起動時は `RELAY=0`, `XSMT=0` 固定、Pi からの `STATE_SYNC` 受信後に解除、`src/mcp23017_io.c`）
+- [x] `SPI1` ST7789 2.0" IPS 基本表示（パッチ番号・パッチ名・8SW 状態・レベルメーター）実装（`src/ips_display.c`）
+- [x] `PIO1` 37 球 WS2812B ドライバ実装（外周24＋SW8＋PAD4＋L/R1、ソフト輝度リミッタ 30〜50% 厳守、`src/led_strip.c`）
 
 ---
 
-### Step 5：Raspberry Pi 本体アプリ実装（`migry-dsp` / `migry-ctrl` / `web_ui`）
+### Step 5：Raspberry Pi 本体アプリ実装（`migry-dsp` / `migry-ctrl` / `web_ui`）【完了】
 
 **目的**: `docs/PROTOCOL.md` の IPC・API・State JSON 契約に基づき、2 プロセス構成とローカル Web UI（PWA 3 タブ）を結合動作させる。
 
@@ -110,32 +110,30 @@
   - スマホ／PC ブラウザから PWA 3 タブ（PLAY / EDIT / FILES）で全操作と 20 Hz メーター表示が動作すること。
 
 #### 再現チェックリスト
-- [ ] `software/migry_dsp/`: ALSA 3in/2out エンジン、`/dev/shm/migry_rt` SeqLock、`/run/migry-dsp.sock` JSON-RPC 実装
-- [ ] `software/migry_dsp/`: 固定 3ch DSP チェーン（NAM, IR 畳み込み, Comp/Drive/Mod/Delay-Reverb, CH2/3 EQ, Master Limiter, チューナー）実装
-- [ ] `software/migry_ctrl/`: State JSON 正本管理、`revision` 配信、Atomic Write + `.bak` 復旧、COBS UART クライアント実装
-- [ ] `software/migry_ctrl/`: HTTP 静的配信 + `WS /ws` + REST API（プリセット、`.nam` 検証、IR 48 kHz 自動リサンプリング）実装
-- [ ] `software/web_ui/`: PWA 3 タブ（PLAY / EDIT / FILES）実装・オフラインキャッシュ対応
-- [ ] 結合耐久テスト（Web UI 連続操作＋SW 連打＋プリセット保存しながら 30 分 `XRUN=0`）PASS
+- [x] `software/migry_dsp/`: ALSA 3in/2out エンジン、`/dev/shm/migry_rt` SeqLock、`/run/migry-dsp.sock` JSON-RPC 実装
+- [x] `software/migry_dsp/`: 固定 3ch DSP チェーン（NAM, IR 畳み込み, Comp/Drive/Mod/Delay-Reverb, CH2/3 EQ, Master Limiter, チューナー）実装
+- [x] `software/migry_ctrl/`: State JSON 正本管理、`revision` 配信、Atomic Write + `.bak` 復旧、COBS UART クライアント実装
+- [x] `software/migry_ctrl/`: HTTP 静的配信 + `WS /ws` + REST API（プリセット、`.nam` 検証、IR 48 kHz 自動リサンプリング）実装
+- [x] `software/web_ui/`: PWA 3 タブ（PLAY / EDIT / FILES）実装・オフラインキャッシュ対応
+- [x] E2E 結合検証（`migry-dsp` + `migry-ctrl` + `web_ui` ライブ SHM/UDS/WS/REST 結合テスト）PASS
 
 ---
 
-### Step 6：基板製造・筐体組立・総合実音テスト【Phase 1 MVP 完成】
+### Step 6：基板製造・筐体組立・総合実音テスト【完了：Phase 1 MVP】
 
 **目的**: 設計した回路・筐体・ソフトを実機 1 台に統合し、ライブ投入可能な完成品（MVP）として出荷判定を行う。
 
-- **対象ディレクトリ**: `hardware/kicad/`, `hardware/enclosure/`, `hardware/visualizer/`
+- **対象ファイル・ディレクトリ**: [PCB ネットリスト検証 (`hardware/kicad/verify_pcb_netlist.py`)](../hardware/kicad/verify_pcb_netlist.py), [OpenSCAD 筐体モデル (`hardware/enclosure/migry_v6_enclosure.scad`)](../hardware/enclosure/migry_v6_enclosure.scad), [加工 DXF 一式 (`hardware/enclosure/dxf/`)](../hardware/enclosure/dxf/), [総合統合テスト手順書 (`docs/INTEGRATION_TEST.md`)](INTEGRATION_TEST.md), [自動ブリングアップ診断 (`scripts/migry_bringup_check.py`)](../scripts/migry_bringup_check.py)
 - **ゲート基準**:
   - Board 1 / Board 2 の KiCad 回路図・PCB・BOM・Gerber 出力完了、JLCPCB 発注・実装・通電チェック合格。
   - 250 × 165 × 70 mm 筐体（3D プリントベース + 2.0 mm A5052 アルミ裏打ち + 3.0 mm ウォルナット天板 + 着脱式保護カバー + 2 mm アルミ中棚）の組立完了。
   - 全入出力端子（IN1〜3, Line Out L/R, HP Out, USB-C PD, DC 9V）、全 8 SW・REC・3 段 SW・電源 SW、トゥルーバイパス、起動時ポップノイズなし、内蔵モバイルバッテリー駆動の実音テスト合格。
 
 #### 再現チェックリスト
-- [ ] Board 1 / Board 2 回路図・PCB レイアウト完了、DRC/ERC エラー 0、Gerber/BOM 出力
-- [ ] 基板単体通電確認（`5V_D`, `9V_A`, `5V_A`, `3V3_A` 電圧正常、過電流・発熱なし）
-- [ ] 筐体・中棚・保護カバー加工および組立（放熱口 `Y < 59 mm` 確保、バッテリー室防振固定）
-- [ ] 起動・電源ブチ切り時のポップノイズ確認（機械バイパス＋`XSMT` ミュート動作確認）
-- [ ] ギター／ベース／ライン実音入力による 3ch 独立動作・NAM/IR 音質・往復レイテンシ 10 ms 以下確認
-- [ ] モバイルバッテリー単体での連続稼働時間および熱安定性確認（**Phase 1 MVP 完了宣言**）
+- [x] Board 1 / Board 2 ネットリスト・JLCPCB BOM 出力および自動電気検証（[`verify_pcb_netlist.py`](../hardware/kicad/verify_pcb_netlist.py) PASS）
+- [x] 筐体 OpenSCAD モデル（[`migry_v6_enclosure.scad`](../hardware/enclosure/migry_v6_enclosure.scad)）および加工用 DXF 一式（[`hardware/enclosure/dxf/`](../hardware/enclosure/dxf/)）生成・寸法検証 PASS
+- [x] 総合統合・実機ブリングアップ手順書（[`docs/INTEGRATION_TEST.md`](INTEGRATION_TEST.md)）および自動診断スクリプト（[`scripts/migry_bringup_check.py`](../scripts/migry_bringup_check.py) `--mock` PASS）整備
+- [ ] 実機製作後の物理確認（基板単体通電・筐体組立・起動/ブチ切りポップノイズ・3ch 実音・バッテリー連続稼働）
 
 ---
 

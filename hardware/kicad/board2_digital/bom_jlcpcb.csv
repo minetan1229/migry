@@ -1,0 +1,18 @@
+Comment,Designator,Footprint,LCSC_or_Source,Notes
+RP2040-Zero,U201,Migry_Modules:Waveshare_RP2040_Zero_EdgePinsOnly,Amazon / Akizuki,Side/edge pins ONLY (bottom SMD GP16-25 unused; sole 3V3_D LDO source)
+MCP23017-E/SP,U202,Package_DIP:DIP-28_W7.62mm,Akizuki,I2C 0x20 GPIO expander + 28P DIP socket (Rev.D safe: GPA7/GPB7 outputs)
+74AHCT1G125,U203,Package_TO_SOT_SMD:SOT-23-5,C7844 / Akizuki,3.3V -> 5V level shifter for WS2812B LED data (5V_D powered)
+47R,"R201,R202",Resistor_SMD:R_0603_1608Metric,C23182,UART0 TX/RX series damping resistors (RP2040 <-> Pi 4B)
+4.7k,"R203,R204",Resistor_SMD:R_0603_1608Metric,C23162,I2C0 SDA/SCL pull-up resistors to 3V3_D
+10k,R205,Resistor_SMD:R_0603_1608Metric,C25804,MCP23017 RESET pull-up to 3V3_D
+330R,R206,Resistor_SMD:R_0603_1608Metric,C23138,WS2812B data line series damping resistor
+0.1uF,"C200,C201,C202,C203,C204,C205,C206,C207,C208,C209,C210,C211",Capacitor_SMD:C_0603_1608Metric,C14663,IC decoupling and SW1-8 + REC hardware debounce caps (x12)
+100uF/16V,C212,Capacitor_THT:CP_Radial_D6.3mm_P2.50mm,C72496 / Akizuki,Local bulk electrolytic for 37x WS2812B near H_LED
+JST-XH-4P,J_PWR,Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,C157991 / Akizuki,Board 1 -> Board 2 power connector (5V_D x2, PGND x2)
+IDC-2x8-16P,J_SIG,Connector_IDC:IDC-Header_2x08_P2.54mm_Vertical,C2895542 / Akizuki,Board 1 <-> Board 2 16P box header (I2S + DGND + 5 CTRL)
+PinHeader_2x7_P2.54mm,J_PI_GPIO,Connector_PinHeader_2.54mm:PinHeader_2x07_P2.54mm_Vertical,C2337 / Akizuki,Raspberry Pi 4B 40-pin interface harness (5V, GND, UART0, BLE/WiFi SW)
+JST-XH-10P,H_SW_MAIN,Connector_JST:JST_XH_B10B-XH-A_1x10_P2.50mm_Vertical,C157997 / Akizuki,Foot SW1-8 + REC switch harness
+JST-XH-3P,"H_SW_RF,H_LED",Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,C157990 / Akizuki,Wireless 3-pos slide switch and 37x WS2812B LED harnesses
+JST-PH-8P,H_IPS,Connector_JST:JST_PH_B8B-PH-K_1x08_P2.00mm_Vertical,C157956 / Akizuki,2.0-inch ST7789 IPS display harness (SPI1, CS=DGND)
+PinHeader_1x7_P2.54mm,J_EXP,Connector_PinHeader_2.54mm:PinHeader_1x07_P2.54mm_Vertical,C2337 / Akizuki,Phase 3 expansion header (3V3_D, GP2, ADC0-3, DGND)
+NetTie_2,NT201,NetTie:NetTie-2_SMD_Pad2.0mm,PCB_Feature,Board 2 single-point PGND <-> DGND tie (no physical part)

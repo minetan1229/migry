@@ -1,0 +1,1361 @@
+{
+  "schema_version": "1.0",
+  "project": "migry v6.0",
+  "board": "board2_digital",
+  "revision": "v6.0-rev1",
+  "spec_refs": [
+    "docs/WIRING_NETLIST.md",
+    "docs/BOM_AND_PROCUREMENT.md"
+  ],
+  "pcb_design_rules": {
+    "layers": 2,
+    "stackup": [
+      "L1 (F.Cu): Digital Signals (I2S, SPI1, I2C0, UART0, GPIO) & 5V_D/3V3_D Routing",
+      "L2 (B.Cu): Solid DGND Return Plane + High-Current PGND Corridor (J_PWR -> H_LED / J_PI_GPIO)"
+    ],
+    "board_size_mm": [
+      95.0,
+      85.0
+    ],
+    "thickness_mm": 1.6,
+    "copper_oz": 1.0,
+    "min_trace_mm": 0.25,
+    "power_trace_mm": 2.0,
+    "min_clearance_mm": 0.2,
+    "via_diameter_mm": 0.6,
+    "via_drill_mm": 0.3,
+    "power_via_diameter_mm": 0.8,
+    "power_via_drill_mm": 0.4,
+    "edge_clearance_mm": 0.5,
+    "mounting_holes": "4x M3 NPTH (drill 3.2mm, pad 6.0mm, isolated from GND)",
+    "rp2040_bottom_keepout": "No vias or copper traces under RP2040-Zero bottom SMD pads (GP16-25)"
+  },
+  "power_rails": [
+    {
+      "net": "5V_D",
+      "nominal_v": 5.0,
+      "domain": "digital_power",
+      "sources": [
+        "J_PWR:1",
+        "J_PWR:2"
+      ],
+      "notes": "Fed from Board 1 5V/3A sync buck via J_PWR; feeds Pi 4B, RP2040-Zero 5V, 74AHCT1G125, and 37x WS2812B"
+    },
+    {
+      "net": "3V3_D",
+      "nominal_v": 3.3,
+      "domain": "digital",
+      "sources": [
+        "U201:3V3"
+      ],
+      "notes": "SOLELY sourced from RP2040-Zero internal ME6217 LDO (<120mA total load: MCP23017, ST7789 IPS logic, I2C pull-ups)"
+    }
+  ],
+  "components": [
+    {
+      "designator": "J_PWR",
+      "value": "JST-XH-4P",
+      "part_number": "B4B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical",
+      "category": "BoardToBoard",
+      "description": "Board 1 -> Board 2 power connector (H_B2B_PWR, 5V_D x2, PGND x2)",
+      "pins": {
+        "1": {
+          "name": "5V_D_1",
+          "type": "power_out",
+          "net": "5V_D"
+        },
+        "2": {
+          "name": "5V_D_2",
+          "type": "power_out",
+          "net": "5V_D"
+        },
+        "3": {
+          "name": "PGND_1",
+          "type": "power_in",
+          "net": "PGND"
+        },
+        "4": {
+          "name": "PGND_2",
+          "type": "power_in",
+          "net": "PGND"
+        }
+      }
+    },
+    {
+      "designator": "NT201",
+      "value": "NetTie_2",
+      "part_number": "NET_TIE_2",
+      "footprint": "NetTie:NetTie-2_SMD_Pad2.0mm",
+      "category": "NetTie",
+      "description": "Board 2 single-point tie between PGND corridor and DGND reference plane",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "PGND"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "J_SIG",
+      "value": "IDC-2x8-16P",
+      "part_number": "DC3-16P",
+      "footprint": "Connector_IDC:IDC-Header_2x08_P2.54mm_Vertical",
+      "category": "BoardToBoard",
+      "description": "Board 1 <-> Board 2 signal box header (H_B2B_SIG, odd/even DGND on 2,4,6,8,10,16)",
+      "pins": {
+        "1": {
+          "name": "I2S_BCK",
+          "type": "input",
+          "net": "I2S_BCK"
+        },
+        "2": {
+          "name": "DGND_1",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "3": {
+          "name": "I2S_LRCK",
+          "type": "input",
+          "net": "I2S_LRCK"
+        },
+        "4": {
+          "name": "DGND_2",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "5": {
+          "name": "I2S_DIN1",
+          "type": "input",
+          "net": "I2S_DIN1"
+        },
+        "6": {
+          "name": "DGND_3",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "7": {
+          "name": "I2S_DIN2",
+          "type": "input",
+          "net": "I2S_DIN2"
+        },
+        "8": {
+          "name": "DGND_4",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "9": {
+          "name": "I2S_DOUT",
+          "type": "output",
+          "net": "I2S_DOUT"
+        },
+        "10": {
+          "name": "DGND_5",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "11": {
+          "name": "CTRL_RELAY",
+          "type": "output",
+          "net": "CTRL_RELAY"
+        },
+        "12": {
+          "name": "CTRL_XSMT",
+          "type": "output",
+          "net": "CTRL_XSMT"
+        },
+        "13": {
+          "name": "CTRL_PAD1",
+          "type": "output",
+          "net": "CTRL_PAD1"
+        },
+        "14": {
+          "name": "CTRL_PAD2",
+          "type": "output",
+          "net": "CTRL_PAD2"
+        },
+        "15": {
+          "name": "CTRL_PAD3",
+          "type": "output",
+          "net": "CTRL_PAD3"
+        },
+        "16": {
+          "name": "DGND_6",
+          "type": "power_in",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "U201",
+      "value": "RP2040-Zero",
+      "part_number": "WAVESHARE-RP2040-ZERO",
+      "footprint": "Migry_Modules:Waveshare_RP2040_Zero_EdgePinsOnly",
+      "category": "MCU",
+      "description": "I/O coprocessor (castellated side/edge pins ONLY; bottom SMD GP16-25 unused; sole 3V3_D source)",
+      "attributes": {
+        "bottom_smd_pins_used": false,
+        "usb_vbus_policy": "Data-only USB cable to Pi 4B (5V VBUS cut) to avoid 5V_D collision"
+      },
+      "pins": {
+        "5V": {
+          "name": "5V",
+          "type": "power_in",
+          "net": "5V_D"
+        },
+        "GND": {
+          "name": "GND",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "3V3": {
+          "name": "3V3",
+          "type": "power_out",
+          "net": "3V3_D"
+        },
+        "GP0": {
+          "name": "UART0_TX",
+          "type": "output",
+          "net": "UART0_TX_RP"
+        },
+        "GP1": {
+          "name": "UART0_RX",
+          "type": "input",
+          "net": "UART0_RX_RP"
+        },
+        "GP2": {
+          "name": "SPARE_GP2",
+          "type": "bidirectional",
+          "net": "SPARE_GP2"
+        },
+        "GP3": {
+          "name": "PIO0_I2S_BCK",
+          "type": "input",
+          "net": "I2S_BCK"
+        },
+        "GP4": {
+          "name": "PIO0_I2S_LRCK",
+          "type": "input",
+          "net": "I2S_LRCK"
+        },
+        "GP5": {
+          "name": "PIO0_I2S_DIN1",
+          "type": "input",
+          "net": "I2S_DIN1"
+        },
+        "GP6": {
+          "name": "PIO0_I2S_DIN2",
+          "type": "input",
+          "net": "I2S_DIN2"
+        },
+        "GP7": {
+          "name": "PIO0_I2S_DOUT",
+          "type": "output",
+          "net": "I2S_DOUT"
+        },
+        "GP8": {
+          "name": "I2C0_SDA",
+          "type": "bidirectional",
+          "net": "I2C0_SDA"
+        },
+        "GP9": {
+          "name": "I2C0_SCL",
+          "type": "output",
+          "net": "I2C0_SCL"
+        },
+        "GP10": {
+          "name": "SPI1_SCK",
+          "type": "output",
+          "net": "IPS_SCK"
+        },
+        "GP11": {
+          "name": "SPI1_MOSI",
+          "type": "output",
+          "net": "IPS_MOSI"
+        },
+        "GP12": {
+          "name": "IPS_DC",
+          "type": "output",
+          "net": "IPS_DC"
+        },
+        "GP13": {
+          "name": "IPS_RES",
+          "type": "output",
+          "net": "IPS_RES"
+        },
+        "GP14": {
+          "name": "IPS_BLK_PWM",
+          "type": "output",
+          "net": "IPS_BLK"
+        },
+        "GP15": {
+          "name": "PIO1_WS2812B",
+          "type": "output",
+          "net": "LED_DATA_3V3"
+        },
+        "GP26": {
+          "name": "ADC0",
+          "type": "input",
+          "net": "SPARE_ADC0"
+        },
+        "GP27": {
+          "name": "ADC1",
+          "type": "input",
+          "net": "SPARE_ADC1"
+        },
+        "GP28": {
+          "name": "ADC2",
+          "type": "input",
+          "net": "SPARE_ADC2"
+        },
+        "GP29": {
+          "name": "ADC3",
+          "type": "input",
+          "net": "SPARE_ADC3"
+        }
+      }
+    },
+    {
+      "designator": "C200",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "RP2040-Zero 3V3_D local decoupling",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "3V3_D"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "U202",
+      "value": "MCP23017-E/SP",
+      "part_number": "MCP23017-E/SP",
+      "footprint": "Package_DIP:DIP-28_W7.62mm",
+      "category": "IC",
+      "description": "16-bit I2C GPIO expander (0x20, Rev.D errata safe: GPA7=output CTRL_PAD1, GPB7=unused output)",
+      "attributes": {
+        "i2c_address": "0x20",
+        "rev_d_errata_safe": true
+      },
+      "pins": {
+        "1": {
+          "name": "GPB0",
+          "type": "input",
+          "net": "SW8_IN"
+        },
+        "2": {
+          "name": "GPB1",
+          "type": "input",
+          "net": "SW_REC_IN"
+        },
+        "3": {
+          "name": "GPB2",
+          "type": "output",
+          "net": "CTRL_PAD2"
+        },
+        "4": {
+          "name": "GPB3",
+          "type": "output",
+          "net": "CTRL_PAD3"
+        },
+        "5": {
+          "name": "GPB4",
+          "type": "output",
+          "net": "CTRL_RELAY"
+        },
+        "6": {
+          "name": "GPB5",
+          "type": "output",
+          "net": "CTRL_XSMT"
+        },
+        "7": {
+          "name": "GPB6",
+          "type": "output",
+          "net": "NC"
+        },
+        "8": {
+          "name": "GPB7",
+          "type": "output",
+          "net": "NC"
+        },
+        "9": {
+          "name": "VDD",
+          "type": "power_in",
+          "net": "3V3_D"
+        },
+        "10": {
+          "name": "VSS",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "11": {
+          "name": "NC_11",
+          "type": "no_connect",
+          "net": "NC"
+        },
+        "12": {
+          "name": "SCL",
+          "type": "input",
+          "net": "I2C0_SCL"
+        },
+        "13": {
+          "name": "SDA",
+          "type": "bidirectional",
+          "net": "I2C0_SDA"
+        },
+        "14": {
+          "name": "NC_14",
+          "type": "no_connect",
+          "net": "NC"
+        },
+        "15": {
+          "name": "A0",
+          "type": "input",
+          "net": "DGND"
+        },
+        "16": {
+          "name": "A1",
+          "type": "input",
+          "net": "DGND"
+        },
+        "17": {
+          "name": "A2",
+          "type": "input",
+          "net": "DGND"
+        },
+        "18": {
+          "name": "RESET",
+          "type": "input",
+          "net": "MCP_RESET"
+        },
+        "19": {
+          "name": "INTB",
+          "type": "output",
+          "net": "NC"
+        },
+        "20": {
+          "name": "INTA",
+          "type": "output",
+          "net": "NC"
+        },
+        "21": {
+          "name": "GPA0",
+          "type": "input",
+          "net": "SW1_IN"
+        },
+        "22": {
+          "name": "GPA1",
+          "type": "input",
+          "net": "SW2_IN"
+        },
+        "23": {
+          "name": "GPA2",
+          "type": "input",
+          "net": "SW3_IN"
+        },
+        "24": {
+          "name": "GPA3",
+          "type": "input",
+          "net": "SW4_IN"
+        },
+        "25": {
+          "name": "GPA4",
+          "type": "input",
+          "net": "SW5_IN"
+        },
+        "26": {
+          "name": "GPA5",
+          "type": "input",
+          "net": "SW6_IN"
+        },
+        "27": {
+          "name": "GPA6",
+          "type": "input",
+          "net": "SW7_IN"
+        },
+        "28": {
+          "name": "GPA7",
+          "type": "output",
+          "net": "CTRL_PAD1"
+        }
+      }
+    },
+    {
+      "designator": "C201",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "MCP23017 VDD decoupling",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "3V3_D"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "R201",
+      "value": "47R",
+      "part_number": "RC0603FR-0747RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "UART0 TX series damping resistor (RP2040 GP0 -> Pi GPIO15)",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "UART0_TX_RP"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "UART0_TX"
+        }
+      }
+    },
+    {
+      "designator": "R202",
+      "value": "47R",
+      "part_number": "RC0603FR-0747RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "UART0 RX series damping resistor (Pi GPIO14 -> RP2040 GP1)",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "UART0_RX"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "UART0_RX_RP"
+        }
+      }
+    },
+    {
+      "designator": "R203",
+      "value": "4.7k",
+      "part_number": "RC0603FR-074K7L",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "I2C0 SDA pull-up to 3V3_D",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "3V3_D"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "I2C0_SDA"
+        }
+      }
+    },
+    {
+      "designator": "R204",
+      "value": "4.7k",
+      "part_number": "RC0603FR-074K7L",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "I2C0 SCL pull-up to 3V3_D",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "3V3_D"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "I2C0_SCL"
+        }
+      }
+    },
+    {
+      "designator": "R205",
+      "value": "10k",
+      "part_number": "RC0603FR-0710KL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "MCP23017 RESET pull-up to 3V3_D",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "3V3_D"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "MCP_RESET"
+        }
+      }
+    },
+    {
+      "designator": "C202",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW1 hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW1_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "C203",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW2 hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW2_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "C204",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW3 hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW3_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "C205",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW4 hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW4_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "C206",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW5 hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW5_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "C207",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW6 hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW6_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "C208",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW7 hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW7_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "C209",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW8 hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW8_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "C210",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "SW_REC hardware debounce cap",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "SW_REC_IN"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "U203",
+      "value": "74AHCT1G125",
+      "part_number": "SN74AHCT1G125DBVR",
+      "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+      "category": "IC",
+      "description": "3.3V -> 5V level shifter for WS2812B LED data (5V_D powered)",
+      "pins": {
+        "1": {
+          "name": "OE_N",
+          "type": "input",
+          "net": "DGND"
+        },
+        "2": {
+          "name": "A",
+          "type": "input",
+          "net": "LED_DATA_3V3"
+        },
+        "3": {
+          "name": "GND",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "4": {
+          "name": "Y",
+          "type": "output",
+          "net": "LED_DATA_5V_RAW"
+        },
+        "5": {
+          "name": "VCC",
+          "type": "power_in",
+          "net": "5V_D"
+        }
+      }
+    },
+    {
+      "designator": "C211",
+      "value": "0.1uF",
+      "part_number": "CL10B104KB8NNNC",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "category": "Capacitor",
+      "description": "74AHCT1G125 VCC decoupling",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "5V_D"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "R206",
+      "value": "330R",
+      "part_number": "RC0603FR-07330RL",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "category": "Resistor",
+      "description": "WS2812B data line series damping resistor",
+      "pins": {
+        "1": {
+          "name": "1",
+          "type": "passive",
+          "net": "LED_DATA_5V_RAW"
+        },
+        "2": {
+          "name": "2",
+          "type": "passive",
+          "net": "LED_DATA_5V"
+        }
+      }
+    },
+    {
+      "designator": "C212",
+      "value": "100uF/16V",
+      "part_number": "EEU-FM1C101",
+      "footprint": "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm",
+      "category": "Capacitor",
+      "description": "Local bulk electrolytic for 37x WS2812B strip near H_LED",
+      "pins": {
+        "1": {
+          "name": "+",
+          "type": "passive",
+          "net": "5V_D"
+        },
+        "2": {
+          "name": "-",
+          "type": "passive",
+          "net": "PGND"
+        }
+      }
+    },
+    {
+      "designator": "J_PI_GPIO",
+      "value": "PinHeader_2x7_P2.54mm",
+      "part_number": "PH-2x7-2.54",
+      "footprint": "Connector_PinHeader_2.54mm:PinHeader_2x07_P2.54mm_Vertical",
+      "category": "Connector",
+      "description": "Raspberry Pi 4B 40-pin interface harness (H_PI_GPIO: 5V, GND, GPIO14/15 UART0, GPIO17 BLE, GPIO27 WiFi)",
+      "pins": {
+        "1": {
+          "name": "PI_5V_P2",
+          "type": "power_in",
+          "net": "5V_D"
+        },
+        "2": {
+          "name": "PI_5V_P4",
+          "type": "power_in",
+          "net": "5V_D"
+        },
+        "3": {
+          "name": "PI_GND_P6",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "4": {
+          "name": "PI_GND_P9",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "5": {
+          "name": "PI_GND_P14",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "6": {
+          "name": "PI_GND_P20",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "7": {
+          "name": "PI_GPIO14_TXD",
+          "type": "output",
+          "net": "UART0_RX"
+        },
+        "8": {
+          "name": "PI_GPIO15_RXD",
+          "type": "input",
+          "net": "UART0_TX"
+        },
+        "9": {
+          "name": "PI_GPIO17_BLE",
+          "type": "input",
+          "net": "SW_RF_BLE"
+        },
+        "10": {
+          "name": "PI_GPIO27_WIFI",
+          "type": "input",
+          "net": "SW_RF_WIFI"
+        },
+        "11": {
+          "name": "PGND_RET1",
+          "type": "power_in",
+          "net": "PGND"
+        },
+        "12": {
+          "name": "PGND_RET2",
+          "type": "power_in",
+          "net": "PGND"
+        },
+        "13": {
+          "name": "DGND_SHIELD1",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "14": {
+          "name": "DGND_SHIELD2",
+          "type": "power_in",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "H_SW_MAIN",
+      "value": "JST-XH-10P",
+      "part_number": "B10B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B10B-XH-A_1x10_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "Top panel Foot SW1-8 + REC switch harness",
+      "pins": {
+        "1": {
+          "name": "SW1",
+          "type": "passive",
+          "net": "SW1_IN"
+        },
+        "2": {
+          "name": "SW2",
+          "type": "passive",
+          "net": "SW2_IN"
+        },
+        "3": {
+          "name": "SW3",
+          "type": "passive",
+          "net": "SW3_IN"
+        },
+        "4": {
+          "name": "SW4",
+          "type": "passive",
+          "net": "SW4_IN"
+        },
+        "5": {
+          "name": "SW5",
+          "type": "passive",
+          "net": "SW5_IN"
+        },
+        "6": {
+          "name": "SW6",
+          "type": "passive",
+          "net": "SW6_IN"
+        },
+        "7": {
+          "name": "SW7",
+          "type": "passive",
+          "net": "SW7_IN"
+        },
+        "8": {
+          "name": "SW8",
+          "type": "passive",
+          "net": "SW8_IN"
+        },
+        "9": {
+          "name": "REC",
+          "type": "passive",
+          "net": "SW_REC_IN"
+        },
+        "10": {
+          "name": "COM_DGND",
+          "type": "power_in",
+          "net": "DGND"
+        }
+      }
+    },
+    {
+      "designator": "H_SW_RF",
+      "value": "JST-XH-3P",
+      "part_number": "B3B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "3-position wireless slide switch harness (BLE / OFF / Wi-Fi -> Pi GPIO17/27)",
+      "pins": {
+        "1": {
+          "name": "BLE",
+          "type": "passive",
+          "net": "SW_RF_BLE"
+        },
+        "2": {
+          "name": "COM_DGND",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "3": {
+          "name": "WIFI",
+          "type": "passive",
+          "net": "SW_RF_WIFI"
+        }
+      }
+    },
+    {
+      "designator": "H_IPS",
+      "value": "JST-PH-8P",
+      "part_number": "B8B-PH-K",
+      "footprint": "Connector_JST:JST_PH_B8B-PH-K_1x08_P2.00mm_Vertical",
+      "category": "Connector",
+      "description": "2.0-inch ST7789 IPS display harness (SPI1, CS tied to DGND)",
+      "pins": {
+        "1": {
+          "name": "GND",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "2": {
+          "name": "3V3_D",
+          "type": "power_in",
+          "net": "3V3_D"
+        },
+        "3": {
+          "name": "SCL",
+          "type": "input",
+          "net": "IPS_SCK"
+        },
+        "4": {
+          "name": "SDA",
+          "type": "input",
+          "net": "IPS_MOSI"
+        },
+        "5": {
+          "name": "RES",
+          "type": "input",
+          "net": "IPS_RES"
+        },
+        "6": {
+          "name": "DC",
+          "type": "input",
+          "net": "IPS_DC"
+        },
+        "7": {
+          "name": "CS_GND",
+          "type": "power_in",
+          "net": "DGND"
+        },
+        "8": {
+          "name": "BLK",
+          "type": "input",
+          "net": "IPS_BLK"
+        }
+      }
+    },
+    {
+      "designator": "H_LED",
+      "value": "JST-XH-3P",
+      "part_number": "B3B-XH-A",
+      "footprint": "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical",
+      "category": "Connector",
+      "description": "37x WS2812B LED harness (5V_D, DIN after 330R, PGND)",
+      "pins": {
+        "1": {
+          "name": "5V_D",
+          "type": "passive",
+          "net": "5V_D"
+        },
+        "2": {
+          "name": "DIN",
+          "type": "output",
+          "net": "LED_DATA_5V"
+        },
+        "3": {
+          "name": "PGND",
+          "type": "power_in",
+          "net": "PGND"
+        }
+      }
+    },
+    {
+      "designator": "J_EXP",
+      "value": "PinHeader_1x7_P2.54mm",
+      "part_number": "PH-1x7-2.54",
+      "footprint": "Connector_PinHeader_2.54mm:PinHeader_1x07_P2.54mm_Vertical",
+      "category": "Connector",
+      "description": "Phase 3 expansion header (3V3_D, GP2, ADC0-3, DGND)",
+      "pins": {
+        "1": {
+          "name": "3V3_D",
+          "type": "passive",
+          "net": "3V3_D"
+        },
+        "2": {
+          "name": "SPARE_GP2",
+          "type": "bidirectional",
+          "net": "SPARE_GP2"
+        },
+        "3": {
+          "name": "ADC0",
+          "type": "passive",
+          "net": "SPARE_ADC0"
+        },
+        "4": {
+          "name": "ADC1",
+          "type": "passive",
+          "net": "SPARE_ADC1"
+        },
+        "5": {
+          "name": "ADC2",
+          "type": "passive",
+          "net": "SPARE_ADC2"
+        },
+        "6": {
+          "name": "ADC3",
+          "type": "passive",
+          "net": "SPARE_ADC3"
+        },
+        "7": {
+          "name": "DGND",
+          "type": "power_in",
+          "net": "DGND"
+        }
+      }
+    }
+  ],
+  "nets": {
+    "5V_D": {
+      "class": "power",
+      "domain": "digital_power"
+    },
+    "3V3_D": {
+      "class": "power",
+      "domain": "digital"
+    },
+    "PGND": {
+      "class": "ground",
+      "domain": "power"
+    },
+    "DGND": {
+      "class": "ground",
+      "domain": "digital"
+    },
+    "I2S_BCK": {
+      "class": "i2s",
+      "domain": "interface"
+    },
+    "I2S_LRCK": {
+      "class": "i2s",
+      "domain": "interface"
+    },
+    "I2S_DIN1": {
+      "class": "i2s",
+      "domain": "interface"
+    },
+    "I2S_DIN2": {
+      "class": "i2s",
+      "domain": "interface"
+    },
+    "I2S_DOUT": {
+      "class": "i2s",
+      "domain": "interface"
+    },
+    "CTRL_RELAY": {
+      "class": "control",
+      "domain": "interface"
+    },
+    "CTRL_XSMT": {
+      "class": "control",
+      "domain": "interface"
+    },
+    "CTRL_PAD1": {
+      "class": "control",
+      "domain": "interface"
+    },
+    "CTRL_PAD2": {
+      "class": "control",
+      "domain": "interface"
+    },
+    "CTRL_PAD3": {
+      "class": "control",
+      "domain": "interface"
+    },
+    "UART0_TX_RP": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "UART0_TX": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "UART0_RX": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "UART0_RX_RP": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "I2C0_SDA": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "I2C0_SCL": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "MCP_RESET": {
+      "class": "control",
+      "domain": "digital"
+    },
+    "IPS_SCK": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "IPS_MOSI": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "IPS_DC": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "IPS_RES": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "IPS_BLK": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "LED_DATA_3V3": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "LED_DATA_5V_RAW": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "LED_DATA_5V": {
+      "class": "digital",
+      "domain": "digital"
+    },
+    "SW1_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW2_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW3_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW4_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW5_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW6_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW7_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW8_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW_REC_IN": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW_RF_BLE": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SW_RF_WIFI": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SPARE_GP2": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SPARE_ADC0": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SPARE_ADC1": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SPARE_ADC2": {
+      "class": "io",
+      "domain": "digital"
+    },
+    "SPARE_ADC3": {
+      "class": "io",
+      "domain": "digital"
+    }
+  }
+}

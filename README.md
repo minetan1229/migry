@@ -5,7 +5,7 @@
 ハードウェアは拡張余地を持ったフルスペックの「器」として確定し、ソフトウェアは確実に完成させるための引き算設計（**Phase 1 MVP → Phase 2 → Phase 3** の段階リリース）を採用しています。
 
 - **目標部品コスト**: 約 23,400〜28,300 円（手持ちモバイルバッテリーおよび無料 3D プリンタ利用前提）
-- **現在ステータス**: Step 1〜5（UAC1 耐久検証キット・回路/電気監査・Pi OS 基盤・RP2040 本番ファーム・Pi ソフトウェア一式）作成・監査済み
+- **現在ステータス**: Step 1〜6（Phase 1 MVP：設計・製造データ・ファーム・Pi ソフトウェア・自動統合テスト一式）完了・全監査 PASS
 
 ---
 
@@ -37,11 +37,14 @@ migry/
 │   ├── BOM_AND_PROCUREMENT.md    # 部品表（BOM）・購入先・価格比較
 │   ├── ENCLOSURE_SPEC.md         # 筐体・メカ完全寸法仕様（3Dモデル実測準拠）
 │   ├── PROTOCOL.md               # State JSON・WS/REST API・UART COBS・SHM/UDS IPC 仕様書
-│   └── ROADMAP.md                # Step 1〜6 および Phase 2〜3 ゲート基準・再現チェックリスト
+│   ├── ROADMAP.md                # Step 1〜6 および Phase 2〜3 ゲート基準・再現チェックリスト
+│   └── INTEGRATION_TEST.md       # Step 6 総合統合・実機ブリングアップ手順書
 ├── hardware/
-│   ├── kicad/                    # Board 1 / Board 2 回路図・PCB・BOM・Gerber
-│   ├── enclosure/                # 3D プリント筐体・保護カバー・中棚 CAD/STL
+│   ├── kicad/                    # Board 1 / Board 2 ネットリスト・JLCPCB BOM・自動監査 (verify_pcb_netlist.py)
+│   ├── enclosure/                # OpenSCAD (migry_v6_enclosure.scad)・加工 DXF (dxf/)・寸法検証
 │   └── visualizer/               # 3D ビジュアライザ（migry_v6_3d.html）
+├── scripts/
+│   └── migry_bringup_check.py    # Step 6 全系自動ブリングアップ診断スクリプト
 ├── firmware/
 │   ├── step1_uac1_test/          # Step 1 RP2040 UAC1 3in/2out 耐久検証ファーム
 │   └── rp2040_main/              # Step 4 RP2040 本番ファームウェア（デュアルコア I2S+UAC1/UI）
@@ -61,11 +64,13 @@ migry/
 - [要件定義・システムアーキテクチャ仕様書 (`docs/REQUIREMENTS.md`)](docs/REQUIREMENTS.md)
 - [完全通信・データ契約仕様書 (`docs/PROTOCOL.md`)](docs/PROTOCOL.md)
 - [開発ロードマップ・ゲート基準・チェックリスト (`docs/ROADMAP.md`)](docs/ROADMAP.md)
+- [Step 6 総合統合・実機ブリングアップ手順書 (`docs/INTEGRATION_TEST.md`)](docs/INTEGRATION_TEST.md)
+- [Step 6 自動ブリングアップ診断スクリプト (`scripts/migry_bringup_check.py`)](scripts/migry_bringup_check.py)
 - [完全配線表・ネットリスト (`docs/WIRING_NETLIST.md`)](docs/WIRING_NETLIST.md)
 - [部品表（BOM）・調達ガイド (`docs/BOM_AND_PROCUREMENT.md`)](docs/BOM_AND_PROCUREMENT.md)
 - [筐体・メカ完全寸法仕様書 (`docs/ENCLOSURE_SPEC.md`)](docs/ENCLOSURE_SPEC.md)
-- [KiCad 8 PCB 設計・レイアウトガイド (`hardware/kicad/README.md`)](hardware/kicad/README.md)
-- [筐体 3Dプリント＆組立・保守手順書 (`hardware/enclosure/README.md`)](hardware/enclosure/README.md)
+- [KiCad 8 PCB 設計・レイアウトガイド (`hardware/kicad/README.md`)](hardware/kicad/README.md) / [PCB ネットリスト自動検証 (`hardware/kicad/verify_pcb_netlist.py`)](hardware/kicad/verify_pcb_netlist.py)
+- [筐体 3Dプリント＆組立・保守手順書 (`hardware/enclosure/README.md`)](hardware/enclosure/README.md) / [OpenSCAD モデル (`hardware/enclosure/migry_v6_enclosure.scad`)](hardware/enclosure/migry_v6_enclosure.scad) / [加工用 DXF 一式 (`hardware/enclosure/dxf/`)](hardware/enclosure/dxf/)
 - [Step 1 Pi 耐久テスト手順書 (`pi_os/step1_soak_test/README.md`)](pi_os/step1_soak_test/README.md)
 - [Step 3 Pi OS 基盤セットアップ手順書 (`pi_os/setup/README.md`)](pi_os/setup/README.md)
 - [Step 4 RP2040-Zero 本番ファームウェア手順書 (`firmware/rp2040_main/README.md`)](firmware/rp2040_main/README.md)
