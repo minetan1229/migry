@@ -1,0 +1,44 @@
+; migry v6.0 - PIO1 WS2812B 800 kHz GRB LED Strip Driver (GP15, 37 LEDs)
+; Timing: 10 PIO cycles per bit @ 8.0 MHz (1.25 us / bit)
+;   T1 = 3 cycles (0.375 us) -> '0' high time = 375 ns (spec: 220-420 ns)
+;   T1 + T2 = 6 cycles (0.750 us) -> '1' high time = 750 ns (spec: 580-1000 ns)
+;   T3 = 4 cycles (0.500 us) -> '1' low = 500 ns, '0' low = 875 ns
+
+.program led_strip
+.side_set 1
+
+.define public T1 3
+.define public T2 3
+.define public T3 4
+
+.wrap_target
+bitloop:
+    out x, 1       side 0 [T3 - 1] ; Side-set low, shift next bit into X
+    jmp !x do_zero side 1 [T1 - 1] ; Drive high for T1, branch on bit value
+do_one:
+    jmp bitloop    side 1 [T2 - 1] ; Hold high for T2 more cycles ('1' bit)
+do_zero:
+    nop            side 0 [T2 - 1] ; Drive low for T2 cycles ('0' bit)
+.wrap
+
+% c-sdk {
+#include "hardware/clocks.h"
+
+static inline void led_strip_program_init(PIO pio, uint sm, uint offset,
+                                          uint pin, float freq) {
+    pio_gpio_init(pio, pin);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, true);
+
+    pio_sm_config c = led_strip_program_get_default_config(offset);
+    sm_config_set_sideset_pins(&c, pin);
+    sm_config_set_out_shift(&c, false, true, 24); /* MSB-first, autopull @ 24 bits */
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+
+    int cycles_per_bit = led_strip_T1 + led_strip_T2 + led_strip_T3;
+    float div = (float)clock_get_hz(clk_sys) / (freq * (float)cycles_per_bit);
+    sm_config_set_clkdiv(&c, div);
+
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

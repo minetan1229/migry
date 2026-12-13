@@ -1,0 +1,142 @@
+; =============================================================================
+; migry v6.0 - RP2040-Zero Main Firmware
+; PIO0 I2S Slave Audio Capture & Playback Programs (i2s_slave.pio)
+; =============================================================================
+;
+; Hardware Clocking (docs/WIRING_NETLIST.md §2.2, §2.3, §2.4, §4.1):
+;   - External Master: Board 1 PCM1808 #1 (256fs Master, 12.288 MHz MCLK)
+;   - BCK  = GP3 (3.072 MHz = 64fs, ~40.7 PIO cycles/BCK at 125 MHz sysclk)
+;   - LRCK = GP4 (48.000 kHz = fs; LRCK=0 -> Left, LRCK=1 -> Right)
+;   - Format: Standard Philips I2S (FMT=L), 1-BCK delay after LRCK edge,
+;             MSB-first 24-bit signed audio in 32-BCK channel slot.
+;
+; PIO0 State Machine Allocation (all 3 SMs started in sync):
+;   - SM0: i2s_slave_rx  (in_base = GP5 / I2S_DIN1: CH1=Left, CH2=Right)
+;   - SM1: i2s_slave_rx  (in_base = GP6 / I2S_DIN2: CH3=Left, R=VREF_2V5 ignored)
+;   - SM2: i2s_slave_tx  (out_base/set_base = GP7 / I2S_DOUT: PCM5102A L/R)
+;   - SM3: Free
+;   (PIO1 SM0 is reserved for GP15 WS2812B 37-LED strip.)
+;
+; FIFO & Shift Configuration:
+;   - RX (SM0, SM1): shift_right=false (MSB-first), autopush=true, threshold=24,
+;                    FIFO_JOIN_RX (8-word RX FIFO).
+;                    Pushed 32-bit word contains 24-bit sample in bits [23:0].
+;   - TX (SM2)     : shift_right=false (MSB-first), autopull=true, threshold=24,
+;                    FIFO_JOIN_TX (8-word TX FIFO).
+;                    CPU/DMA writes 24-bit sample left-justified in bits [31:8].
+;
+; Instruction Budget (RP2040 PIO0 limit = 32 instructions):
+;   - i2s_slave_rx : 14 instructions (shared by SM0 & SM1)
+;   - i2s_slave_tx : 16 instructions (SM2)
+;   - Total        : 30 / 32 instructions (2 instructions spare)
+; =============================================================================
+
+.define PUBLIC I2S_BCK_GPIO   3
+.define PUBLIC I2S_LRCK_GPIO  4
+
+; -----------------------------------------------------------------------------
+; Program 1: i2s_slave_rx (14 instructions)
+;   Captures 24-bit MSB-first Standard I2S stereo stream synchronized to
+;   external BCK (GP3) and LRCK (GP4). Shared by SM0 (GP5) and SM1 (GP6).
+; -----------------------------------------------------------------------------
+.program i2s_slave_rx
+    wait 1 gpio I2S_LRCK_GPIO   ; 0: Entry sync - wait for Right phase first
+.wrap_target
+    set y, 1                    ; 1: y=1 -> Left channel first, then Right
+    wait 0 gpio I2S_LRCK_GPIO   ; 2: Wait for LRCK falling edge (Left start)
+    jmp rx_chan_start           ; 3: Jump to common 24-bit capture
+rx_wait_right:
+    wait 1 gpio I2S_LRCK_GPIO   ; 4: Wait for LRCK rising edge (Right start)
+rx_chan_start:
+    wait 0 gpio I2S_BCK_GPIO    ; 5: Skew-safe: ensure BCK is low at LRCK edge
+    wait 1 gpio I2S_BCK_GPIO    ; 6: Dummy bit (1-BCK delay) rising edge #0
+    wait 0 gpio I2S_BCK_GPIO    ; 7: Falling edge #0 -> ADC drives MSB (bit 23)
+    set x, 23                   ; 8: Capture 24 bits (23 down to 0)
+rx_bit_loop:
+    wait 1 gpio I2S_BCK_GPIO    ; 9: BCK rising edge -> sample valid data bit
+    in pins, 1                  ; 10: Shift 1 bit into ISR (autopush @ 24 bits)
+    wait 0 gpio I2S_BCK_GPIO    ; 11: BCK falling edge -> ADC shifts next bit
+    jmp x-- rx_bit_loop         ; 12: Repeat for 24 bits (8 trailing pad bits skipped)
+    jmp y-- rx_wait_right       ; 13: After Left (y=1->0) do Right; after Right wrap
+.wrap
+
+; -----------------------------------------------------------------------------
+; Program 2: i2s_slave_tx (16 instructions)
+;   Outputs 24-bit MSB-first Standard I2S stereo stream on GP7 (PCM5102A DIN)
+;   synchronized to external BCK (GP3) and LRCK (GP4).
+;   Drives DOUT low during 8 trailing pad bits and the 1-BCK delay dummy bit.
+; -----------------------------------------------------------------------------
+.program i2s_slave_tx
+    set pins, 0                 ; 0: Drive DOUT low before stream lock
+    wait 1 gpio I2S_LRCK_GPIO   ; 1: Entry sync - wait for Right phase first
+.wrap_target
+    set y, 1                    ; 2: y=1 -> Left channel first, then Right
+    wait 0 gpio I2S_LRCK_GPIO   ; 3: Wait for LRCK falling edge (Left start)
+    jmp tx_chan_start           ; 4: Jump to common 24-bit transmit
+tx_wait_right:
+    wait 1 gpio I2S_LRCK_GPIO   ; 5: Wait for LRCK rising edge (Right start)
+tx_chan_start:
+    wait 0 gpio I2S_BCK_GPIO    ; 6: Skew-safe: ensure BCK is low at LRCK edge
+    wait 1 gpio I2S_BCK_GPIO    ; 7: Dummy bit (1-BCK delay) rising edge (DOUT=0)
+    set x, 23                   ; 8: Transmit 24 bits (23 down to 0)
+tx_bit_loop:
+    wait 0 gpio I2S_BCK_GPIO    ; 9: BCK falling edge -> update DOUT (~154ns setup)
+    out pins, 1                 ; 10: Shift 1 MSB bit from OSR to GP7 (autopull @ 24)
+    wait 1 gpio I2S_BCK_GPIO    ; 11: BCK rising edge -> PCM5102A latches bit
+    jmp x-- tx_bit_loop         ; 12: Repeat for 24 bits
+    wait 0 gpio I2S_BCK_GPIO    ; 13: BCK falling edge after LSB (bit 0)
+    set pins, 0                 ; 14: Drive DOUT=0 for 8 trailing pad bits + next dummy
+    jmp y-- tx_wait_right       ; 15: After Left (y=1->0) do Right; after Right wrap
+.wrap
+
+% c-sdk {
+#include "hardware/gpio.h"
+#include "hardware/pio.h"
+
+static inline void i2s_slave_init_clocks(uint pin_bck, uint pin_lrck) {
+    gpio_init(pin_bck);
+    gpio_set_dir(pin_bck, GPIO_IN);
+    gpio_disable_pulls(pin_bck);
+
+    gpio_init(pin_lrck);
+    gpio_set_dir(pin_lrck, GPIO_IN);
+    gpio_disable_pulls(pin_lrck);
+}
+
+static inline void i2s_slave_rx_program_init(PIO pio, uint sm, uint offset, uint pin_din) {
+    pio_sm_config c = i2s_slave_rx_program_get_default_config(offset);
+
+    sm_config_set_in_pins(&c, pin_din);
+    // Shift left (MSB first), autopush at 24 bits -> sample sits in bits [23:0]
+    sm_config_set_in_shift(&c, false, true, 24);
+    // Join TX+RX FIFOs into 8-word RX FIFO for maximum DMA jitter tolerance
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
+    // Run at full system clock (125+ MHz) for minimal edge sampling latency
+    sm_config_set_clkdiv(&c, 1.0f);
+
+    pio_gpio_init(pio, pin_din);
+    gpio_disable_pulls(pin_din);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin_din, 1, false);
+
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_clear_fifos(pio, sm);
+}
+
+static inline void i2s_slave_tx_program_init(PIO pio, uint sm, uint offset, uint pin_dout) {
+    pio_sm_config c = i2s_slave_tx_program_get_default_config(offset);
+
+    sm_config_set_out_pins(&c, pin_dout, 1);
+    sm_config_set_set_pins(&c, pin_dout, 1);
+    // Shift left (MSB first), autopull at 24 bits -> expects sample in bits [31:8]
+    sm_config_set_out_shift(&c, false, true, 24);
+    // Join TX+RX FIFOs into 8-word TX FIFO
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+    sm_config_set_clkdiv(&c, 1.0f);
+
+    pio_gpio_init(pio, pin_dout);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin_dout, 1, true);
+
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_clear_fifos(pio, sm);
+}
+%}

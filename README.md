@@ -5,7 +5,7 @@
 ハードウェアは拡張余地を持ったフルスペックの「器」として確定し、ソフトウェアは確実に完成させるための引き算設計（**Phase 1 MVP → Phase 2 → Phase 3** の段階リリース）を採用しています。
 
 - **目標部品コスト**: 約 23,400〜28,300 円（手持ちモバイルバッテリーおよび無料 3D プリンタ利用前提）
-- **現在ステータス**: Step 2（回路・電気監査）完了 ／ Step 1（USB-UAC1 30 分耐久検証）キット作成済み・実機テスト待ち
+- **現在ステータス**: Step 1〜4（UAC1 耐久検証キット・回路/電気監査・Pi OS 基盤・RP2040 本番ファーム）作成・監査済み
 
 ---
 
@@ -44,10 +44,10 @@ migry/
 │   └── visualizer/               # 3D ビジュアライザ（migry_v6_3d.html）
 ├── firmware/
 │   ├── step1_uac1_test/          # Step 1 RP2040 UAC1 3in/2out 耐久検証ファーム
-│   └── rp2040_main/              # Step 4 RP2040 本番ファーム（予定）
+│   └── rp2040_main/              # Step 4 RP2040 本番ファームウェア（デュアルコア I2S+UAC1/UI）
 ├── pi_os/
 │   ├── step1_soak_test/          # Step 1 Pi ALSA 30 分 XRUN=0 耐久テストスイート
-│   └── setup/                    # Step 3 overlayroot・/data 分離・rfkill・systemd 構築（予定）
+│   └── setup/                    # Step 3 overlayroot・/data 分離・rfkill・systemd 構築
 └── software/
     ├── migry_dsp/                # Step 5 C++/Rust リアルタイム DSP エンジン（予定）
     ├── migry_ctrl/               # Step 5 State Manager・UART・Web サーバ（予定）
@@ -68,6 +68,7 @@ migry/
 - [筐体 3Dプリント＆組立・保守手順書 (`hardware/enclosure/README.md`)](hardware/enclosure/README.md)
 - [Step 1 Pi 耐久テスト手順書 (`pi_os/step1_soak_test/README.md`)](pi_os/step1_soak_test/README.md)
 - [Step 3 Pi OS 基盤セットアップ手順書 (`pi_os/setup/README.md`)](pi_os/setup/README.md)
+- [Step 4 RP2040-Zero 本番ファームウェア手順書 (`firmware/rp2040_main/README.md`)](firmware/rp2040_main/README.md)
 - [3D 外観・内部レイアウトビジュアライザ (`hardware/visualizer/migry_v6_3d.html`)](hardware/visualizer/migry_v6_3d.html)
 
 ---
@@ -133,4 +134,4 @@ chmod +x run_soak_test.sh
   - 初回音出し時はヘッドホンやアンプの音量を最小にし、`master.output_level_db` の初期値（`-6.0 dB`）およびミュート動作を確認してから音量を上げてください。
   - 製作・改造・ライブ使用に伴う機器破損や事故についてはすべて自己責任にて実施してください。
 
-- **設計ガイド**: [hardware/kicad/README.md](hardware/kicad/README.md)（KiCad 2層基板） / [hardware/enclosure/README.md](hardware/enclosure/README.md)（3Dプリント＆組立） / [pi_os/setup/README.md](pi_os/setup/README.md)（Step 3 Pi 4B OS基盤）
+- **設計ガイド**: [hardware/kicad/README.md](hardware/kicad/README.md)（KiCad 2層基板） / [hardware/enclosure/README.md](hardware/enclosure/README.md)（3Dプリント＆組立） / [pi_os/setup/README.md](pi_os/setup/README.md)（Step 3 Pi 4B OS基盤） / [firmware/rp2040_main/README.md](firmware/rp2040_main/README.md)（Step 4 RP2040 本番ファーム）
