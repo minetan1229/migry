@@ -1,0 +1,18 @@
+[Unit]
+Description=migry v6.0 Control Plane (State Manager, Web UI, RP2040 UART)
+After=migry-dsp.service network.target
+Wants=migry-dsp.service
+ConditionPathExists=/usr/local/bin/migry-ctrl
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/migry-ctrl
+CPUAffinity=0 1
+Restart=always
+RestartSec=1
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=migry-ctrl
+
+[Install]
+WantedBy=multi-user.target

@@ -261,8 +261,8 @@ I2S 5 線（Pin 1, 3, 5, 7, 9）はすべて対向する偶数ピン（Pin 2, 4,
 | 6, 9, 14, 20 | `GND` | `DGND` | 複数ピンでリターンインピーダンス低減 |
 | 8 | `GPIO14` (TXD) | `UART0_RX` (`47Ω` 経由) | → RP2040 `GP1` |
 | 10 | `GPIO15` (RXD) | `UART0_TX` (`47Ω` 経由) | ← RP2040 `GP0` |
-| 11 | `GPIO17` | `SW_RF_WIFI` | 無線 3 段スライドスイッチ Wi-Fi 側接点（Pi 側内部プルアップ、ON で GND） |
-| 13 | `GPIO27` | `SW_RF_BLE` | 無線 3 段スライドスイッチ BLE 側接点（Pi 側内部プルアップ、ON で GND。中立時は両方 H＝無線 OFF） |
+| 11 | `GPIO17` | `SW_RF_BLE` | 無線 3 段スライドスイッチ BLE 側接点（Pi 側内部プルアップ、ON で GND） |
+| 13 | `GPIO27` | `SW_RF_WIFI` | 無線 3 段スライドスイッチ Wi-Fi 側接点（Pi 側内部プルアップ、ON で GND。中立時は両方 H＝無線 OFF） |
 | USB 2.0 ポート (USB-A) | USB Host (xHCI) | RP2040-Zero USB-C | UAC1 3in/2out 音声データ専用（**VBUS 5V カット推奨**） |
 
 ---
@@ -281,6 +281,6 @@ I2S 5 線（Pin 1, 3, 5, 7, 9）はすべて対向する偶数ピン（Pin 2, 4,
 | **H_AUD_IN** | 背面 IN1〜3 ジャック ⇔ Board 1 | 2P JST-XH ×3 | `1:Tip(Sig), 2:Sleeve(AGND)` | **シールド線 AWG24〜26** | シールドは Board 1 `AGND` のみ片側接地（樹脂/絶縁ジャック使用） |
 | **H_AUD_OUT** | Board 1 ⇔ 背面 Line Out L/R ＋ Phones | 2P×2 ＋ 3P×1 JST-XH | Line: `1:Sig, 2:AGND` / HP: `1:L, 2:R, 3:AGND` | **シールド線 AWG24〜26** | デジタル配線と交差させない |
 | **H_SW_MAIN** | 天板 フット SW1〜8 ＋ REC ⇔ Board 2 | 10P（または 5P×2）JST-XH | `1〜8:SW1〜8, 9:REC, 10:DGND(コモン)` | AWG26 | すべてモーメンタリ（NO）接点 |
-| **H_SW_RF** | 左奥 無線 3 段スライド SW ⇔ Board 2（Pi 直結） | 3P JST-XH | `1:GPIO17(Wi-Fi), 2:DGND(COM), 3:GPIO27(BLE)` | AWG26 | ON-OFF-ON 3段スライドスイッチ |
+| **H_SW_RF** | 左奥 無線 3 段スライド SW ⇔ Board 2（Pi 直結） | 3P JST-XH | `1:GPIO17(BLE), 2:DGND(COM), 3:GPIO27(Wi-Fi)` | AWG26 | ON-OFF-ON 3段スライドスイッチ |
 | **H_IPS** | Board 2 ⇔ 天板 2.0" IPS (ST7789) | 8P JST-PH / 2.54mm | `1:GND, 2:3V3_D, 3:SCL, 4:SDA, 5:RES, 6:DC, 7:CS(GND), 8:BLK` | AWG26〜28 | 150 mm 以内（SPI1 高速クロックのため短め） |
 | **H_LED** | Board 2 ⇔ 天板 37球 WS2812B（外周24＋SW8＋PAD4＋L/R1） | 3P JST-XH | `1:5V_D, 2:DIN(330Ω後), 3:PGND` | 電源 **AWG22** / 信号 AWG26 | 輝度上限 30〜50%（最大約 600〜900 mA） |

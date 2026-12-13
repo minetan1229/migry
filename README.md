@@ -67,6 +67,7 @@ migry/
 - [KiCad 8 PCB 設計・レイアウトガイド (`hardware/kicad/README.md`)](hardware/kicad/README.md)
 - [筐体 3Dプリント＆組立・保守手順書 (`hardware/enclosure/README.md`)](hardware/enclosure/README.md)
 - [Step 1 Pi 耐久テスト手順書 (`pi_os/step1_soak_test/README.md`)](pi_os/step1_soak_test/README.md)
+- [Step 3 Pi OS 基盤セットアップ手順書 (`pi_os/setup/README.md`)](pi_os/setup/README.md)
 - [3D 外観・内部レイアウトビジュアライザ (`hardware/visualizer/migry_v6_3d.html`)](hardware/visualizer/migry_v6_3d.html)
 
 ---
@@ -132,4 +133,4 @@ chmod +x run_soak_test.sh
   - 初回音出し時はヘッドホンやアンプの音量を最小にし、`master.output_level_db` の初期値（`-6.0 dB`）およびミュート動作を確認してから音量を上げてください。
   - 製作・改造・ライブ使用に伴う機器破損や事故についてはすべて自己責任にて実施してください。
 
-- **設計ガイド**: [hardware/kicad/README.md](hardware/kicad/README.md)（KiCad 2層基板） / [hardware/enclosure/README.md](hardware/enclosure/README.md)（3Dプリント＆組立）
+- **設計ガイド**: [hardware/kicad/README.md](hardware/kicad/README.md)（KiCad 2層基板） / [hardware/enclosure/README.md](hardware/enclosure/README.md)（3Dプリント＆組立） / [pi_os/setup/README.md](pi_os/setup/README.md)（Step 3 Pi 4B OS基盤）

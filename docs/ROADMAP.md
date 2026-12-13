@@ -72,7 +72,7 @@
 #### 再現チェックリスト
 - [ ] `/boot/firmware/cmdline.txt` の `isolcpus=2,3` および UART0（`460800 bps`）有効化スクリプト作成
 - [ ] `/data` パーティション作成・`/etc/fstab` 定義・`overlayroot` 有効化手順書とスクリプト作成
-- [ ] Wi-Fi AP モード（SSID: `migry-v6`, `192.168.4.1`, mDNS `migry.local`）構築
+- [x] Wi-Fi AP モード（SSID: `migry-ap`, `192.168.4.1`, mDNS `migry.local`）構築（`pi_os/setup/setup_migry_os.sh`）
 - [ ] `GPIO17/27` 3 段スライド SW 監視デーモン（OFF / Wi-Fi AP / Phase 3 BLE 予約）実装
 - [ ] `systemd` ユニットファイル作成（`migry-dsp.service`, `migry-ctrl.service`）と電源ブチ切り耐久確認
 

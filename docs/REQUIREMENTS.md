@@ -173,7 +173,7 @@ migry/
 | ----- | ----- | ----- | ----- | 
 | **Step 1** | 音声USB-UAC1検証 | RP2040＋Pi実機で30分間 `XRUN=0`、クリック音なし、往復10ms以下 | キット作成済み（実機テスト待ち） | 
 | **Step 2** | 回路・配線設計 | Board 1/2 完全配線表および電気監査PASS | 完了 | 
-| **Step 3** | Pi OS基盤 | `overlayroot`＋`/data`分離＋3段SW連動`rfkill`＋2プロセス自動起動が動作 | 次に着手 | 
+| **Step 3** | Pi OS基盤 | `overlayroot`＋`/data`分離＋3段SW連動`rfkill`＋2プロセス自動起動が動作 | 構築スクリプト作成済み（実機投入待ち） | 
 | **Step 4** | RP2040 本番ファーム | I2S Slave＋UAC1＋COBS UART＋MCP23017＋SPI1 IPS＋37 LED統合動作 | 未着手 | 
 | **Step 5** | Pi 本体アプリ | `migry-ctrl`＋Web UI＋`migry-dsp`（固定3ch＋NAM/IR/FX）結合動作 | 未着手 | 
 | **Step 6** | 基板製造・筐体組立 | KiCad→JLCPCB発注、筐体組立、全端子・全SW実音テスト合格（**MVP完成**） | 未着手 | 

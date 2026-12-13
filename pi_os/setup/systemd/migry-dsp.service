@@ -1,0 +1,21 @@
+[Unit]
+Description=migry v6.0 Real-Time Audio DSP Engine
+After=sound.target local-fs.target
+ConditionPathExists=/usr/local/bin/migry-dsp
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/migry-dsp
+CPUAffinity=2 3
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=80
+LimitMEMLOCK=infinity
+LimitRTPRIO=95
+Restart=always
+RestartSec=1
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=migry-dsp
+
+[Install]
+WantedBy=multi-user.target
