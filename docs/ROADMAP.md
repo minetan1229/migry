@@ -30,7 +30,7 @@
   - `run_soak_test.sh --device hw:CARD=migry,DEV=0 --period 64 --periods 2 --duration 1800 --cpu 2` で **`CAP_XRUN=0` かつ `PLAY_XRUN=0`（終了コード `0`）**。
   - 聴感上クリック音・ノイズがなく、往復レイテンシ **10 ms 以下**（目標 6〜9 ms）。
 - **フォールバック条件**:
-  - Raspberry Pi Zero 2 W の `dwc2` USB ホストで `XRUN=0` を満たせない場合は、**Raspberry Pi 4B（1GB/2GB）へ換装**、または **案B（Pi ネイティブ I2S 2in/2out）** へ切り替える。
+  - Raspberry Pi 4B の xHCI USB ホストで `XRUN=0` を満たせない場合のみ、**案B（Pi 4B ネイティブ I2S 2in/2out）** へ切り替える。
 
 #### 再現チェックリスト
 - [x] RP2040 Step 1 UAC1 3in/2out ファームウェア作成（`firmware/step1_uac1_test/`）
@@ -64,7 +64,7 @@
 
 - **対象ディレクトリ**: `pi_os/setup/`
 - **ゲート基準**:
-  - 32-bit Raspberry Pi OS Lite 上で PulseAudio/PipeWire が無効化され、ALSA 直結動作すること。
+  - 64-bit Raspberry Pi OS Lite（aarch64） 上で PulseAudio/PipeWire が無効化され、ALSA 直結動作すること。
   - OS 領域が `overlayroot`（RO）、`/data` パーティションが RW としてマウントされ、電源ブチ切り 10 回連続テストで OS・`/data` ともに破損しないこと。
   - 左側面奥 3 段スライドスイッチ（`GPIO17/27`, コモン GND）に連動して `rfkill` / Wi-Fi AP（`hostapd` + `dnsmasq`）が安全に切替わること。
   - `migry-dsp.service`（`SCHED_FIFO` prio 80, CPU 2/3 固定）と `migry-ctrl.service`（CPU 0/1）の自動起動が 15 秒以内に完了すること。

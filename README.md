@@ -13,7 +13,7 @@
 
 | カテゴリ | 仕様 |
 | :--- | :--- |
-| **メイン CPU** | Raspberry Pi Zero 2 W（512 MB）または Raspberry Pi 4B（1GB/2GB）互換（32-bit Raspberry Pi OS Lite） |
+| **メイン CPU** | Raspberry Pi 4B（1GB / 2GB、64-bit Raspberry Pi OS Lite / USB xHCI） |
 | **I/O コプロセッサ** | RP2040-Zero（側面 20 ピンのみ使用、PIO0 I2S Slave / PIO1 WS2812B / SPI1 IPS / I2C0 MCP23017 / UART0 COBS） |
 | **音声インターフェース** | USB 1.1 Full-Speed UAC1 3in/2out（`48 kHz / 24-bit S24_3LE`、公称 723 B/ms、Explicit Feedback EP 付き） |
 | **アナログ I/O** | 3ch 独立入力（1MΩ `MCP6022` + フォト MOS PAD -12.7dB ×3）、機械トゥルーバイパス（`941H-2C-5D`）、Line Out L/R（`PCM5102A`）、HP Out（`NJM4556AD` 9V 駆動） |

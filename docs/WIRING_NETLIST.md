@@ -253,7 +253,7 @@ I2S 5 線（Pin 1, 3, 5, 7, 9）はすべて対向する偶数ピン（Pin 2, 4,
 | 21〜27 | `GPA0`〜`GPA6` | 入力 | `SW1_IN`〜`SW7_IN` | フットスイッチ 1〜7（内部 PU ＋ 各 `0.1 µF` 対 `DGND`） |
 | 28 | `GPA7` | **出力** | `CTRL_PAD1` | `J_SIG Pin 13`（CH1 PAD、**出力使用でエラッタ回避**） |
 
-### 4.3 Raspberry Pi 40 ピンヘッダ（Pi Zero 2 W / Pi 4B 共通互換）
+### 4.3 Raspberry Pi 4B 40 ピンヘッダ
 
 | Pi Pin | 機能名 | 接続先ネット | 備考 |
 | :---: | :--- | :--- | :--- |
@@ -263,7 +263,7 @@ I2S 5 線（Pin 1, 3, 5, 7, 9）はすべて対向する偶数ピン（Pin 2, 4,
 | 10 | `GPIO15` (RXD) | `UART0_TX` (`47Ω` 経由) | ← RP2040 `GP0` |
 | 11 | `GPIO17` | `SW_RF_WIFI` | 無線 3 段スライドスイッチ Wi-Fi 側接点（Pi 側内部プルアップ、ON で GND） |
 | 13 | `GPIO27` | `SW_RF_BLE` | 無線 3 段スライドスイッチ BLE 側接点（Pi 側内部プルアップ、ON で GND。中立時は両方 H＝無線 OFF） |
-| USB ポート | USB OTG / Host | RP2040-Zero USB-C | UAC1 3in/2out 音声データ専用（**VBUS 5V カット推奨**） |
+| USB 2.0 ポート (USB-A) | USB Host (xHCI) | RP2040-Zero USB-C | UAC1 3in/2out 音声データ専用（**VBUS 5V カット推奨**） |
 
 ---
 
@@ -277,7 +277,7 @@ I2S 5 線（Pin 1, 3, 5, 7, 9）はすべて対向する偶数ピン（Pin 2, 4,
 | **H_B2B_PWR** | Board 1 `J_PWR` ⇔ Board 2 `J_PWR` | 4P JST-XH | `1:5V_D, 2:5V_D, 3:PGND, 4:PGND` | **AWG20〜22** | 100 mm 以内の極短配線 |
 | **H_B2B_SIG** | Board 1 `J_SIG` ⇔ Board 2 `J_SIG` | 2×8 (16P) MIL フラット | セクション 3.2 参照 | AWG28 フラット | 150 mm 以内。アナログ入力線から離す |
 | **H_PI_GPIO** | Board 2 ⇔ Pi 40P ヘッダ（電源＋UART＋無線SW） | 2×7 または個別 2.54mm ハウジング | `5V×2, GND×2, TX, RX, GPIO17, GPIO27` | 電源 **AWG22** / 信号 AWG26 | 中棚着脱時に抜けるよう余裕長 120 mm |
-| **H_PI_USB** | Pi USB ポート ⇔ RP2040-Zero USB-C | L字 Micro-USB(OTG) / USB-A → L字 USB-C | D+, D-, GND（**5V 未接続**） | シールド USB ケーブル | 150 mm 程度の短尺品（L字コネクタ推奨） |
+| **H_PI_USB** | Pi USB ポート ⇔ RP2040-Zero USB-C | L字 USB-A → L字 USB-C（シールド短尺 10〜15cm） | D+, D-, GND（**5V 未接続**） | シールド USB ケーブル | 150 mm 程度の短尺品（L字コネクタ推奨） |
 | **H_AUD_IN** | 背面 IN1〜3 ジャック ⇔ Board 1 | 2P JST-XH ×3 | `1:Tip(Sig), 2:Sleeve(AGND)` | **シールド線 AWG24〜26** | シールドは Board 1 `AGND` のみ片側接地（樹脂/絶縁ジャック使用） |
 | **H_AUD_OUT** | Board 1 ⇔ 背面 Line Out L/R ＋ Phones | 2P×2 ＋ 3P×1 JST-XH | Line: `1:Sig, 2:AGND` / HP: `1:L, 2:R, 3:AGND` | **シールド線 AWG24〜26** | デジタル配線と交差させない |
 | **H_SW_MAIN** | 天板 フット SW1〜8 ＋ REC ⇔ Board 2 | 10P（または 5P×2）JST-XH | `1〜8:SW1〜8, 9:REC, 10:DGND(コモン)` | AWG26 | すべてモーメンタリ（NO）接点 |
