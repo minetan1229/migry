@@ -95,5 +95,5 @@ chmod +x run_soak_test.sh
 - **1ピリオドの時間予算**：`--period 64` @ 48kHz は **1333.3 µs**、`--period 128` は **2666.7 µs** です。`MAX_LOOP_US` が予算に対して十分余裕があることを確認してください。
 - **XRUN が発生した場合**：
   1. `isolcpus=2,3` と `ulimit -r`（`SCHED_FIFO` 優先度80）が有効になっているかログ冒頭を確認
-  2. `--no-net-load` や `--period 128` で再現性を比較し、USB帯域・ホスト割り込み・DSP負荷のいずれが支配的か切り分ける
+  2. `--no-net-load` や `--period 48` / `96`（USB 1.1 FS の 1ms = 48 フレームの整数倍）、`--periods 3`、`--period 128` で再現性を比較し、USB 帯域・フレーム整合・ホスト割り込み・DSP 負荷のいずれが支配的か切り分ける
   3. テストログは `/tmp/migry_soak_YYYYMMDD_HHMMSS.log` に自動保存されます

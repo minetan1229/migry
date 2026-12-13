@@ -5,7 +5,7 @@
 ハードウェアは拡張余地を持ったフルスペックの「器」として確定し、ソフトウェアは確実に完成させるための引き算設計（**Phase 1 MVP → Phase 2 → Phase 3** の段階リリース）を採用しています。
 
 - **目標部品コスト**: 約 23,400〜28,300 円（手持ちモバイルバッテリーおよび無料 3D プリンタ利用前提）
-- **現在ステータス**: Step 2（回路・電気監査）完了 ／ Step 1（USB-UAC1 30 分耐久検証）キット作成済み・実機テスト待ち
+- **現在ステータス**: Step 2（回路・電気監査）完了 ／ Step 1（USB-UAC1 30 分耐久検証）および Step 3（Pi OS 基盤構築スクリプト）作成済み・実機テスト待ち
 
 ---
 
@@ -47,7 +47,7 @@ migry/
 │   └── rp2040_main/              # Step 4 RP2040 本番ファーム（予定）
 ├── pi_os/
 │   ├── step1_soak_test/          # Step 1 Pi ALSA 30 分 XRUN=0 耐久テストスイート
-│   └── setup/                    # Step 3 overlayroot・/data 分離・rfkill・systemd 構築（予定）
+│   └── setup/                    # Step 3 overlayfs・/data 分離・rfkill・systemd 構築スクリプト
 └── software/
     ├── migry_dsp/                # Step 5 C++/Rust リアルタイム DSP エンジン（予定）
     ├── migry_ctrl/               # Step 5 State Manager・UART・Web サーバ（予定）
@@ -78,11 +78,11 @@ migry/
 
 ### 1. RP2040-Zero ファームウェアのビルドと書き込み
 
-Pico SDK が導入された環境（`PICO_SDK_PATH` 設定済み）で以下を実行します。
+Pico SDK（`PICO_SDK_PATH` 設定済み）および **TinyUSB 0.20.0 以上**（UAC 1.0 デバイス対応版）を用意し、`-DPICO_TINYUSB_PATH` で指定してビルドします（標準 `pico-sdk` 同梱の TinyUSB 0.18.0 では UAC1 非対応のためコンパイル時エラーとなります）。
 
 ```bash
 cd firmware/step1_uac1_test
-cmake -B build -DPICO_BOARD=waveshare_rp2040_zero
+cmake -B build -DPICO_BOARD=waveshare_rp2040_zero -DPICO_TINYUSB_PATH=/path/to/tinyusb
 cmake --build build -j
 ```
 

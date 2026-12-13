@@ -146,6 +146,11 @@ atomic_write_from_stdin() {
 # -----------------------------------------------------------------------------
 init_data_layout() {
     log_info "=== /data ディレクトリ構成と初期JSONの準備 (${DATA_DIR}) ==="
+    if [[ "$INIT_DATA_ONLY" -eq 0 && "$DRY_RUN" -eq 0 ]] && ! mountpoint -q "$DATA_DIR" 2>/dev/null; then
+        log_warn "${DATA_DIR} に独立パーティション (LABEL=MIGRY_DATA) が未マウントのため、ルートFS側への初期JSON生成をスキップします。"
+        log_warn "MIGRY_DATA をマウント後に 'sudo $0 --init-data-only --data-dir ${DATA_DIR}' を実行してください。"
+        return 0
+    fi
     local subdirs=("presets" "nam" "ir" "recordings")
     for sub in "${subdirs[@]}"; do
         run_cmd mkdir -p "${DATA_DIR}/${sub}"
@@ -306,7 +311,7 @@ EOF
 # -----------------------------------------------------------------------------
 install_packages() {
     log_info "=== 必要パッケージの確認・導入 ==="
-    local pkgs=(rfkill gpiod avahi-daemon alsa-utils)
+    local pkgs=(rfkill gpiod avahi-daemon alsa-utils dnsmasq-base)
     local missing=()
     for p in "${pkgs[@]}"; do
         if ! dpkg -s "$p" >/dev/null 2>&1; then
@@ -549,6 +554,9 @@ configure_wifi_ap_and_mdns() {
         log_info "Wi-Fi AP プロファイル '${AP_CON_NAME}' 設定完了 (自動接続OFF: 3段SW制御)"
     else
         log_warn "nmcli が見つからないため hostapd + dnsmasq フォールバック設定を生成します"
+        if ! command -v hostapd >/dev/null 2>&1 || ! command -v dnsmasq >/dev/null 2>&1; then
+            log_warn "hostapd / dnsmasq が未導入です。NetworkManager を使わない場合は 'sudo apt-get install -y hostapd dnsmasq' を実行してください。"
+        fi
         atomic_write_from_stdin "/etc/hostapd/hostapd-migry.conf" 0600 <<EOF
 interface=wlan0
 driver=nl80211
@@ -561,6 +569,10 @@ wpa=2
 wpa_passphrase=${AP_PSK}
 wpa_key_mgmt=WPA-PSK
 rsn_pairwise=CCMP
+EOF
+        atomic_write_from_stdin "/etc/default/hostapd" 0644 <<'EOF'
+# migry v6.0 hostapd fallback configuration
+DAEMON_CONF="/etc/hostapd/hostapd-migry.conf"
 EOF
         atomic_write_from_stdin "/etc/dnsmasq.d/migry-ap.conf" 0644 <<EOF
 interface=wlan0

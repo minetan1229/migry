@@ -12,7 +12,7 @@
 | :--- | :--- | :--- | :--- |
 | **Step 1** | 音声 USB-UAC1 検証 | RP2040＋Pi 実機で 30 分間 `XRUN=0`、クリック音なし、往復 10 ms 以下 | **キット作成済み（実機テスト待ち）** |
 | **Step 2** | 回路・配線設計 | Board 1/2 完全配線表および電気監査 PASS | **完了** |
-| **Step 3** | Pi OS 基盤 | `overlayroot`＋`/data` 分離＋3段 SW 連動 `rfkill`＋2プロセス自動起動が動作 | **次に着手** |
+| **Step 3** | Pi OS 基盤 | `overlayroot`＋`/data` 分離＋3段 SW 連動 `rfkill`＋2プロセス自動起動が動作 | **構築スクリプト作成済み（実機投入待ち）** |
 | **Step 4** | RP2040 本番ファーム | I2S Slave＋UAC1＋COBS UART＋MCP23017＋SPI1 IPS＋37 LED 統合動作 | 未着手 |
 | **Step 5** | Pi 本体アプリ | `migry-ctrl`＋Web UI＋`migry-dsp`（固定3ch＋NAM/IR/FX）結合動作 | 未着手 |
 | **Step 6** | 基板製造・筐体組立 | KiCad → JLCPCB 発注、筐体組立、全端子・全 SW 実音テスト合格（**MVP 完成**） | 未着手 |
@@ -58,7 +58,7 @@
 
 ---
 
-### Step 3：Raspberry Pi OS 基盤構築【次に着手】
+### Step 3：Raspberry Pi OS 基盤構築【構築スクリプト作成済み・実機投入待ち】
 
 **目的**: 電源ブチ切り耐性とリアルタイム音声処理の土台を再現可能なセットアップスクリプト（`pi_os/setup/`）として構築する。
 
@@ -70,11 +70,12 @@
   - `migry-dsp.service`（`SCHED_FIFO` prio 80, CPU 2/3 固定）と `migry-ctrl.service`（CPU 0/1）の自動起動が 15 秒以内に完了すること。
 
 #### 再現チェックリスト
-- [ ] `/boot/firmware/cmdline.txt` の `isolcpus=2,3` および UART0（`460800 bps`）有効化スクリプト作成
-- [ ] `/data` パーティション作成・`/etc/fstab` 定義・`overlayroot` 有効化手順書とスクリプト作成
+- [x] `/boot/firmware/cmdline.txt` の `isolcpus=2,3` および UART0（`460800 bps`）有効化スクリプト作成（`pi_os/setup/setup_migry_os.sh`）
+- [x] `/data` パーティション手順・`/etc/fstab` 定義・`overlayfs` 有効化スクリプト作成（`pi_os/setup/README.md`, `setup_migry_os.sh`）
 - [x] Wi-Fi AP モード（SSID: `migry-ap`, `192.168.4.1`, mDNS `migry.local`）構築（`pi_os/setup/setup_migry_os.sh`）
-- [ ] `GPIO17/27` 3 段スライド SW 監視デーモン（OFF / Wi-Fi AP / Phase 3 BLE 予約）実装
-- [ ] `systemd` ユニットファイル作成（`migry-dsp.service`, `migry-ctrl.service`）と電源ブチ切り耐久確認
+- [x] `GPIO17/27` 3 段スライド SW 監視デーモン（OFF / Wi-Fi AP / Phase 3 BLE 予約）実装（`pi_os/setup/migry-wireless-sw.py`）
+- [x] `systemd` ユニットファイル作成（`migry-dsp.service`, `migry-ctrl.service`, `migry-wireless-sw.service`）
+- [ ] 実機投入および電源ブチ切り 10 回連続耐久確認
 
 ---
 
