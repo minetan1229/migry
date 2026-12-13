@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#181b21">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="migry v6.0 local offline-first PWA pedalboard controller">
+  <title>migry v6.0 — Pedalboard</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="top-bar-row top-bar-main">
+        <div class="brand">
+          <img class="brand-icon" src="icon.svg" alt="" width="32" height="32">
+          <div class="brand-text">
+            <span class="brand-name">migry</span>
+            <span class="brand-ver">v6.0</span>
+          </div>
+        </div>
+
+        <div class="status-cluster">
+          <button type="button" id="conn-pill" class="pill pill-reconnecting" title="Connection status — click to reconnect">
+            <span class="pill-dot" aria-hidden="true"></span>
+            <span id="conn-label">RECONNECTING</span>
+          </button>
+
+          <div class="sys-badge" id="sys-badge" title="DSP CPU / Temp / XRUN / RP2040">
+            <span class="sys-item">CPU <strong id="cpu-val" class="num">--%</strong></span>
+            <span class="sys-sep" aria-hidden="true"></span>
+            <span class="sys-item"><strong id="temp-val" class="num">--.-&deg;C</strong></span>
+            <span class="sys-sep" aria-hidden="true"></span>
+            <span class="sys-item">XRUN <strong id="xrun-val" class="num">0</strong></span>
+            <span class="sys-sep" aria-hidden="true"></span>
+            <span class="sys-item rp-status" id="rp-status">RP2040 <strong id="rp-val">OK</strong></span>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" id="btn-tuner" class="btn btn-tuner" aria-pressed="false">TUNER</button>
+          <button type="button" id="btn-bypass" class="btn btn-bypass" aria-pressed="false">BYPASS</button>
+        </div>
+      </div>
+
+      <div class="top-bar-row preset-bar">
+        <div class="preset-nav">
+          <button type="button" id="btn-patch-prev" class="btn btn-icon" aria-label="Previous preset">&#9664;</button>
+          <select id="preset-select" class="preset-select" aria-label="Select preset"></select>
+          <button type="button" id="btn-patch-next" class="btn btn-icon" aria-label="Next preset">&#9654;</button>
+        </div>
+
+        <div class="preset-edit">
+          <input
+            type="text"
+            id="preset-name"
+            class="preset-name-input"
+            maxlength="16"
+            placeholder="Patch Name (16B)"
+            aria-label="Preset name"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button type="button" id="btn-save-preset" class="btn btn-accent">SAVE</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Live 5-Channel Meter Strip + Compact Chromatic Tuner -->
+    <section class="monitor-strip" aria-label="Live meters and tuner">
+      <div class="meter-grid">
+        <div class="meter-ch" data-meter="in0">
+          <div class="meter-head">
+            <span class="meter-label">IN1</span>
+            <span class="meter-db num" id="meter-db-in0">-96.0</span>
+            <button type="button" class="clip-led" id="clip-in0" title="Click to clear clip" aria-label="IN1 clip">CLIP</button>
+          </div>
+          <div class="meter-track"><div class="meter-fill" id="meter-fill-in0"></div></div>
+        </div>
+
+        <div class="meter-ch" data-meter="in1">
+          <div class="meter-head">
+            <span class="meter-label">IN2</span>
+            <span class="meter-db num" id="meter-db-in1">-96.0</span>
+            <button type="button" class="clip-led" id="clip-in1" title="Click to clear clip" aria-label="IN2 clip">CLIP</button>
+          </div>
+          <div class="meter-track"><div class="meter-fill" id="meter-fill-in1"></div></div>
+        </div>
+
+        <div class="meter-ch" data-meter="in2">
+          <div class="meter-head">
+            <span class="meter-label">IN3</span>
+            <span class="meter-db num" id="meter-db-in2">-96.0</span>
+            <button type="button" class="clip-led" id="clip-in2" title="Click to clear clip" aria-label="IN3 clip">CLIP</button>
+          </div>
+          <div class="meter-track"><div class="meter-fill" id="meter-fill-in2"></div></div>
+        </div>
+
+        <div class="meter-ch meter-out" data-meter="out0">
+          <div class="meter-head">
+            <span class="meter-label">OUT L</span>
+            <span class="meter-db num" id="meter-db-out0">-96.0</span>
+            <button type="button" class="clip-led" id="clip-out0" title="Click to clear clip" aria-label="OUT L clip">CLIP</button>
+          </div>
+          <div class="meter-track"><div class="meter-fill" id="meter-fill-out0"></div></div>
+        </div>
+
+        <div class="meter-ch meter-out" data-meter="out1">
+          <div class="meter-head">
+            <span class="meter-label">OUT R</span>
+            <span class="meter-db num" id="meter-db-out1">-96.0</span>
+            <button type="button" class="clip-led" id="clip-out1" title="Click to clear clip" aria-label="OUT R clip">CLIP</button>
+          </div>
+          <div class="meter-track"><div class="meter-fill" id="meter-fill-out1"></div></div>
+        </div>
+      </div>
+
+      <div class="tuner-bar" id="tuner-bar" role="button" tabindex="0" title="Click to open stage tuner">
+        <div class="tuner-note-wrap">
+          <span class="tuner-note num" id="tuner-note">--</span>
+          <span class="tuner-freq num" id="tuner-freq">---.- Hz</span>
+        </div>
+        <div class="tuner-gauge" aria-label="Tuner cents gauge">
+          <span class="tuner-scale-label num">-50</span>
+          <div class="tuner-track">
+            <div class="tuner-center-mark"></div>
+            <div class="tuner-needle" id="tuner-needle"></div>
+          </div>
+          <span class="tuner-scale-label num">+50</span>
+        </div>
+        <span class="tuner-cents num" id="tuner-cents">0 c</span>
+      </div>
+    </section>
+
+    <!-- Channel Tabs -->
+    <nav class="tab-nav" role="tablist" aria-label="Channel editor tabs">
+      <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="ch1">
+        <span class="tab-ch">CH1</span>
+        <span class="tab-sub">Guitar / Bass</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ch2">
+        <span class="tab-ch">CH2</span>
+        <span class="tab-sub">Vocal / Acoustic</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ch3">
+        <span class="tab-ch">CH3</span>
+        <span class="tab-sub">Aux / Backing</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="master">
+        <span class="tab-ch">MASTER</span>
+        <span class="tab-sub">Footswitches &amp; Sys</span>
+      </button>
+    </nav>
+
+    <!-- Tab Panels -->
+    <main class="editor-main">
+      <!-- ==================== CH1: Guitar / Bass ==================== -->
+      <section class="tab-panel is-active" id="panel-ch1" role="tabpanel">
+        <div class="card-grid">
+          <!-- CH1 Input -->
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">Input Stage</h2>
+              <div class="card-switches">
+                <label class="toggle-chip">
+                  <input type="checkbox" data-param="ch1.pad">
+                  <span>PAD -12.7dB</span>
+                </label>
+                <label class="toggle-chip toggle-danger">
+                  <input type="checkbox" data-param="ch1.mute">
+                  <span>MUTE</span>
+                </label>
+              </div>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch1-input-gain">Input Gain</label>
+                  <output class="num" data-output="ch1.input_gain_db">0.0 dB</output>
+                </div>
+                <input id="p-ch1-input-gain" type="range" min="-24" max="24" step="0.5" value="0" data-param="ch1.input_gain_db" data-unit="dB">
+              </div>
+            </div>
+          </article>
+
+          <!-- CH1 Amp / NAM -->
+          <article class="card card-walnut">
+            <div class="card-header">
+              <h2 class="card-title">Amp / NAM</h2>
+              <label class="power-switch">
+                <input type="checkbox" data-param="ch1.nam.enabled">
+                <span class="power-slider"></span>
+                <span class="power-label">ON</span>
+              </label>
+            </div>
+            <div class="control-list">
+              <div class="file-row">
+                <label class="file-label" for="p-ch1-nam-file">Model (.nam)</label>
+                <div class="file-controls">
+                  <select id="p-ch1-nam-file" class="select-input" data-param="ch1.nam.file" data-type="string">
+                    <option value="">(None / Thru)</option>
+                  </select>
+                  <label class="btn btn-upload" for="upload-nam">
+                    UPLOAD
+                    <input type="file" id="upload-nam" accept=".nam" hidden>
+                  </label>
+                </div>
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch1-nam-in">Input Trim</label>
+                  <output class="num" data-output="ch1.nam.input_trim_db">0.0 dB</output>
+                </div>
+                <input id="p-ch1-nam-in" type="range" min="-18" max="18" step="0.5" value="0" data-param="ch1.nam.input_trim_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch1-nam-out">Output Level</label>
+                  <output class="num" data-output="ch1.nam.output_level_db">0.0 dB</output>
+                </div>
+                <input id="p-ch1-nam-out" type="range" min="-24" max="24" step="0.5" value="0" data-param="ch1.nam.output_level_db" data-unit="dB">
+              </div>
+            </div>
+          </article>
+
+          <!-- CH1 Cab IR -->
+          <article class="card card-walnut">
+            <div class="card-header">
+              <h2 class="card-title">Cab IR (48 kHz)</h2>
+              <label class="power-switch">
+                <input type="checkbox" data-param="ch1.ir.enabled">
+                <span class="power-slider"></span>
+                <span class="power-label">ON</span>
+              </label>
+            </div>
+            <div class="control-list">
+              <div class="file-row">
+                <label class="file-label" for="p-ch1-ir-file">Cabinet (.wav)</label>
+                <div class="file-controls">
+                  <select id="p-ch1-ir-file" class="select-input" data-param="ch1.ir.file" data-type="string">
+                    <option value="">(None / Bypass)</option>
+                  </select>
+                  <label class="btn btn-upload" for="upload-ir">
+                    UPLOAD
+                    <input type="file" id="upload-ir" accept=".wav,audio/wav" hidden>
+                  </label>
+                </div>
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch1-ir-level">IR Level</label>
+                  <output class="num" data-output="ch1.ir.level_db">0.0 dB</output>
+                </div>
+                <input id="p-ch1-ir-level" type="range" min="-24" max="12" step="0.5" value="0" data-param="ch1.ir.level_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch1-ir-low">Low Cut (HPF)</label>
+                  <output class="num" data-output="ch1.ir.low_cut_hz">80 Hz</output>
+                </div>
+                <input id="p-ch1-ir-low" type="range" min="20" max="500" step="5" value="80" data-param="ch1.ir.low_cut_hz" data-unit="Hz">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch1-ir-high">High Cut (LPF)</label>
+                  <output class="num" data-output="ch1.ir.high_cut_hz">8500 Hz</output>
+                </div>
+                <input id="p-ch1-ir-high" type="range" min="2000" max="20000" step="100" value="8500" data-param="ch1.ir.high_cut_hz" data-unit="Hz">
+              </div>
+            </div>
+          </article>
+
+          <!-- FX1: Compressor -->
+          <article class="card card-fx" data-fx-accent="#2ecc71">
+            <div class="card-header">
+              <h2 class="card-title"><span class="fx-dot fx-comp"></span>FX1 Compressor</h2>
+              <label class="power-switch">
+                <input type="checkbox" data-param="ch1.fx[0].enabled">
+                <span class="power-slider"></span>
+                <span class="power-label">ON</span>
+              </label>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx0-thresh">Threshold</label>
+                  <output class="num" data-output="ch1.fx[0].params.threshold_db">-18.0 dB</output>
+                </div>
+                <input id="p-fx0-thresh" type="range" min="-48" max="0" step="0.5" value="-18" data-param="ch1.fx[0].params.threshold_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx0-ratio">Ratio</label>
+                  <output class="num" data-output="ch1.fx[0].params.ratio">4.0 :1</output>
+                </div>
+                <input id="p-fx0-ratio" type="range" min="1" max="20" step="0.5" value="4" data-param="ch1.fx[0].params.ratio" data-unit=":1">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx0-atk">Attack</label>
+                  <output class="num" data-output="ch1.fx[0].params.attack_ms">10.0 ms</output>
+                </div>
+                <input id="p-fx0-atk" type="range" min="0.5" max="100" step="0.5" value="10" data-param="ch1.fx[0].params.attack_ms" data-unit="ms">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx0-rel">Release</label>
+                  <output class="num" data-output="ch1.fx[0].params.release_ms">80 ms</output>
+                </div>
+                <input id="p-fx0-rel" type="range" min="10" max="500" step="5" value="80" data-param="ch1.fx[0].params.release_ms" data-unit="ms">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx0-mk">Makeup Gain</label>
+                  <output class="num" data-output="ch1.fx[0].params.makeup_db">3.0 dB</output>
+                </div>
+                <input id="p-fx0-mk" type="range" min="0" max="24" step="0.5" value="3" data-param="ch1.fx[0].params.makeup_db" data-unit="dB">
+              </div>
+            </div>
+          </article>
+
+          <!-- FX2: Drive -->
+          <article class="card card-fx" data-fx-accent="#e67e22">
+            <div class="card-header">
+              <h2 class="card-title"><span class="fx-dot fx-drive"></span>FX2 Drive</h2>
+              <label class="power-switch">
+                <input type="checkbox" data-param="ch1.fx[1].enabled">
+                <span class="power-slider"></span>
+                <span class="power-label">ON</span>
+              </label>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx1-drive">Drive</label>
+                  <output class="num" data-output="ch1.fx[1].params.drive">45%</output>
+                </div>
+                <input id="p-fx1-drive" type="range" min="0" max="1" step="0.01" value="0.45" data-param="ch1.fx[1].params.drive" data-unit="%">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx1-tone">Tone</label>
+                  <output class="num" data-output="ch1.fx[1].params.tone">55%</output>
+                </div>
+                <input id="p-fx1-tone" type="range" min="0" max="1" step="0.01" value="0.55" data-param="ch1.fx[1].params.tone" data-unit="%">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx1-level">Level</label>
+                  <output class="num" data-output="ch1.fx[1].params.level">70%</output>
+                </div>
+                <input id="p-fx1-level" type="range" min="0" max="1" step="0.01" value="0.7" data-param="ch1.fx[1].params.level" data-unit="%">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx1-mix">Mix</label>
+                  <output class="num" data-output="ch1.fx[1].params.mix">100%</output>
+                </div>
+                <input id="p-fx1-mix" type="range" min="0" max="1" step="0.01" value="1" data-param="ch1.fx[1].params.mix" data-unit="%">
+              </div>
+            </div>
+          </article>
+
+          <!-- FX3: Modulation -->
+          <article class="card card-fx" data-fx-accent="#3498db">
+            <div class="card-header">
+              <h2 class="card-title"><span class="fx-dot fx-mod"></span>FX3 Chorus / Mod</h2>
+              <label class="power-switch">
+                <input type="checkbox" data-param="ch1.fx[2].enabled">
+                <span class="power-slider"></span>
+                <span class="power-label">ON</span>
+              </label>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx2-mode">Mode</label>
+                </div>
+                <select id="p-fx2-mode" class="select-input" data-param="ch1.fx[2].params.mode" data-type="number">
+                  <option value="0">0 — Chorus</option>
+                  <option value="1">1 — Phaser</option>
+                  <option value="2">2 — Tremolo</option>
+                </select>
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx2-rate">Rate</label>
+                  <output class="num" data-output="ch1.fx[2].params.rate_hz">0.8 Hz</output>
+                </div>
+                <input id="p-fx2-rate" type="range" min="0.1" max="10" step="0.1" value="0.8" data-param="ch1.fx[2].params.rate_hz" data-unit="Hz">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx2-depth">Depth</label>
+                  <output class="num" data-output="ch1.fx[2].params.depth">35%</output>
+                </div>
+                <input id="p-fx2-depth" type="range" min="0" max="1" step="0.01" value="0.35" data-param="ch1.fx[2].params.depth" data-unit="%">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx2-mix">Mix</label>
+                  <output class="num" data-output="ch1.fx[2].params.mix">30%</output>
+                </div>
+                <input id="p-fx2-mix" type="range" min="0" max="1" step="0.01" value="0.3" data-param="ch1.fx[2].params.mix" data-unit="%">
+              </div>
+            </div>
+          </article>
+
+          <!-- FX4: Delay & Reverb -->
+          <article class="card card-fx" data-fx-accent="#9b59b6">
+            <div class="card-header">
+              <h2 class="card-title"><span class="fx-dot fx-amb"></span>FX4 Delay / Reverb</h2>
+              <label class="power-switch">
+                <input type="checkbox" data-param="ch1.fx[3].enabled">
+                <span class="power-slider"></span>
+                <span class="power-label">ON</span>
+              </label>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx3-delay">Delay Time</label>
+                  <output class="num" data-output="ch1.fx[3].params.delay_ms">380 ms</output>
+                </div>
+                <input id="p-fx3-delay" type="range" min="20" max="1200" step="5" value="380" data-param="ch1.fx[3].params.delay_ms" data-unit="ms">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx3-fb">Feedback</label>
+                  <output class="num" data-output="ch1.fx[3].params.feedback">30%</output>
+                </div>
+                <input id="p-fx3-fb" type="range" min="0" max="0.95" step="0.01" value="0.3" data-param="ch1.fx[3].params.feedback" data-unit="%">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx3-dmix">Delay Mix</label>
+                  <output class="num" data-output="ch1.fx[3].params.delay_mix">22%</output>
+                </div>
+                <input id="p-fx3-dmix" type="range" min="0" max="1" step="0.01" value="0.22" data-param="ch1.fx[3].params.delay_mix" data-unit="%">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx3-rdec">Reverb Decay</label>
+                  <output class="num" data-output="ch1.fx[3].params.reverb_decay">45%</output>
+                </div>
+                <input id="p-fx3-rdec" type="range" min="0" max="1" step="0.01" value="0.45" data-param="ch1.fx[3].params.reverb_decay" data-unit="%">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-fx3-rmix">Reverb Mix</label>
+                  <output class="num" data-output="ch1.fx[3].params.reverb_mix">25%</output>
+                </div>
+                <input id="p-fx3-rmix" type="range" min="0" max="1" step="0.01" value="0.25" data-param="ch1.fx[3].params.reverb_mix" data-unit="%">
+              </div>
+            </div>
+          </article>
+
+          <!-- CH1 Output Mix -->
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">CH1 Output Mix</h2>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch1-level">Level</label>
+                  <output class="num" data-output="ch1.level_db">0.0 dB</output>
+                </div>
+                <input id="p-ch1-level" type="range" min="-60" max="12" step="0.5" value="0" data-param="ch1.level_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch1-pan">Pan</label>
+                  <output class="num" data-output="ch1.pan">C</output>
+                </div>
+                <input id="p-ch1-pan" type="range" min="-1" max="1" step="0.05" value="0" data-param="ch1.pan" data-unit="pan">
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== CH2: Vocal / Acoustic ==================== -->
+      <section class="tab-panel" id="panel-ch2" role="tabpanel" hidden>
+        <div class="card-grid">
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">CH2 Input Stage</h2>
+              <div class="card-switches">
+                <label class="toggle-chip">
+                  <input type="checkbox" data-param="ch2.pad">
+                  <span>PAD2 -12.7dB</span>
+                </label>
+                <label class="toggle-chip toggle-danger">
+                  <input type="checkbox" data-param="ch2.mute">
+                  <span>MUTE</span>
+                </label>
+              </div>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch2-gain">Input Gain</label>
+                  <output class="num" data-output="ch2.input_gain_db">0.0 dB</output>
+                </div>
+                <input id="p-ch2-gain" type="range" min="-24" max="24" step="0.5" value="0" data-param="ch2.input_gain_db" data-unit="dB">
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">3-Band EQ</h2>
+              <span class="card-meta">100 Hz / Para / 6 kHz</span>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch2-low">Low (100 Hz)</label>
+                  <output class="num" data-output="ch2.eq.low_db">0.0 dB</output>
+                </div>
+                <input id="p-ch2-low" type="range" min="-12" max="12" step="0.5" value="0" data-param="ch2.eq.low_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch2-mid">Mid Gain</label>
+                  <output class="num" data-output="ch2.eq.mid_db">0.0 dB</output>
+                </div>
+                <input id="p-ch2-mid" type="range" min="-12" max="12" step="0.5" value="0" data-param="ch2.eq.mid_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch2-mfreq">Mid Freq (Q=1.0)</label>
+                  <output class="num" data-output="ch2.eq.mid_freq_hz">800 Hz</output>
+                </div>
+                <input id="p-ch2-mfreq" type="range" min="200" max="4000" step="10" value="800" data-param="ch2.eq.mid_freq_hz" data-unit="Hz">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch2-high">High (6 kHz)</label>
+                  <output class="num" data-output="ch2.eq.high_db">0.0 dB</output>
+                </div>
+                <input id="p-ch2-high" type="range" min="-12" max="12" step="0.5" value="0" data-param="ch2.eq.high_db" data-unit="dB">
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">Ambience Send &amp; Mix</h2>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch2-send">FX4 Reverb/Delay Send</label>
+                  <output class="num" data-output="ch2.send_fx_db">-12.0 dB</output>
+                </div>
+                <input id="p-ch2-send" type="range" min="-60" max="0" step="0.5" value="-12" data-param="ch2.send_fx_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch2-level">Level</label>
+                  <output class="num" data-output="ch2.level_db">-3.0 dB</output>
+                </div>
+                <input id="p-ch2-level" type="range" min="-60" max="12" step="0.5" value="-3" data-param="ch2.level_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch2-pan">Pan</label>
+                  <output class="num" data-output="ch2.pan">L20</output>
+                </div>
+                <input id="p-ch2-pan" type="range" min="-1" max="1" step="0.05" value="-0.2" data-param="ch2.pan" data-unit="pan">
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== CH3: Aux / Backing ==================== -->
+      <section class="tab-panel" id="panel-ch3" role="tabpanel" hidden>
+        <div class="card-grid">
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">CH3 Input Stage</h2>
+              <div class="card-switches">
+                <label class="toggle-chip">
+                  <input type="checkbox" data-param="ch3.pad">
+                  <span>PAD3 -12.7dB</span>
+                </label>
+                <label class="toggle-chip toggle-danger">
+                  <input type="checkbox" data-param="ch3.mute">
+                  <span>MUTE</span>
+                </label>
+              </div>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch3-gain">Input Gain</label>
+                  <output class="num" data-output="ch3.input_gain_db">0.0 dB</output>
+                </div>
+                <input id="p-ch3-gain" type="range" min="-24" max="24" step="0.5" value="0" data-param="ch3.input_gain_db" data-unit="dB">
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">3-Band EQ</h2>
+              <span class="card-meta">100 Hz / Para / 6 kHz</span>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch3-low">Low (100 Hz)</label>
+                  <output class="num" data-output="ch3.eq.low_db">0.0 dB</output>
+                </div>
+                <input id="p-ch3-low" type="range" min="-12" max="12" step="0.5" value="0" data-param="ch3.eq.low_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch3-mid">Mid Gain</label>
+                  <output class="num" data-output="ch3.eq.mid_db">0.0 dB</output>
+                </div>
+                <input id="p-ch3-mid" type="range" min="-12" max="12" step="0.5" value="0" data-param="ch3.eq.mid_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch3-mfreq">Mid Freq (Q=1.0)</label>
+                  <output class="num" data-output="ch3.eq.mid_freq_hz">1000 Hz</output>
+                </div>
+                <input id="p-ch3-mfreq" type="range" min="200" max="4000" step="10" value="1000" data-param="ch3.eq.mid_freq_hz" data-unit="Hz">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch3-high">High (6 kHz)</label>
+                  <output class="num" data-output="ch3.eq.high_db">0.0 dB</output>
+                </div>
+                <input id="p-ch3-high" type="range" min="-12" max="12" step="0.5" value="0" data-param="ch3.eq.high_db" data-unit="dB">
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">Ambience Send &amp; Mix</h2>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch3-send">FX4 Reverb/Delay Send</label>
+                  <output class="num" data-output="ch3.send_fx_db">OFF</output>
+                </div>
+                <input id="p-ch3-send" type="range" min="-60" max="0" step="0.5" value="-60" data-param="ch3.send_fx_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch3-level">Level</label>
+                  <output class="num" data-output="ch3.level_db">0.0 dB</output>
+                </div>
+                <input id="p-ch3-level" type="range" min="-60" max="12" step="0.5" value="0" data-param="ch3.level_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-ch3-pan">Pan</label>
+                  <output class="num" data-output="ch3.pan">C</output>
+                </div>
+                <input id="p-ch3-pan" type="range" min="-1" max="1" step="0.05" value="0" data-param="ch3.pan" data-unit="pan">
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== MASTER / FOOTSWITCHES ==================== -->
+      <section class="tab-panel" id="panel-master" role="tabpanel" hidden>
+        <!-- Footswitch Bank -->
+        <article class="card card-full card-walnut">
+          <div class="card-header">
+            <h2 class="card-title">Footswitches (SW1 &ndash; SW8)</h2>
+            <span class="card-meta">Tap to trigger <code>toggle_sw</code></span>
+          </div>
+          <div class="footswitch-grid" id="footswitch-grid"></div>
+        </article>
+
+        <div class="card-grid">
+          <!-- Master Output & Limiter -->
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">Master Output &amp; Limiter</h2>
+              <label class="power-switch">
+                <input type="checkbox" data-param="master.limiter_enabled">
+                <span class="power-slider"></span>
+                <span class="power-label">LIMIT</span>
+              </label>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-master-out">Master Output</label>
+                  <output class="num" data-output="master.output_level_db">-6.0 dB</output>
+                </div>
+                <input id="p-master-out" type="range" min="-60" max="6" step="0.5" value="-6" data-param="master.output_level_db" data-unit="dB">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-master-ceil">Limiter Ceiling</label>
+                  <output class="num" data-output="master.limiter_ceiling_db">-1.0 dBFS</output>
+                </div>
+                <input id="p-master-ceil" type="range" min="-6" max="0" step="0.1" value="-1" data-param="master.limiter_ceiling_db" data-unit="dBFS">
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="p-master-hp">Headphone Level</label>
+                  <output class="num" data-output="master.hp_level_db">-6.0 dB</output>
+                </div>
+                <input id="p-master-hp" type="range" min="-60" max="0" step="0.5" value="-6" data-param="master.hp_level_db" data-unit="dB">
+              </div>
+            </div>
+          </article>
+
+          <!-- Hardware Display, LED & REC -->
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">Hardware &amp; System</h2>
+              <span class="rec-badge" id="rec-badge" aria-live="polite">
+                <span class="rec-dot" aria-hidden="true"></span>
+                <span id="rec-label">REC IDLE</span>
+              </span>
+            </div>
+            <div class="control-list">
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="sys-ips-page">IPS Display Page</label>
+                </div>
+                <select id="sys-ips-page" class="select-input" data-param="system.ips_page" data-type="number">
+                  <option value="0">0 — PLAY</option>
+                  <option value="1">1 — METER</option>
+                  <option value="2">2 — TUNER</option>
+                  <option value="3">3 — SYS</option>
+                </select>
+              </div>
+              <div class="control-row">
+                <div class="control-meta">
+                  <label for="sys-led-mode">Perimeter LED Mode (24 WS2812B)</label>
+                </div>
+                <select id="sys-led-mode" class="select-input" data-param="system.led_mode" data-type="number">
+                  <option value="0">0 — OFF</option>
+                  <option value="1">1 — STATIC</option>
+                  <option value="2">2 — VU_METER</option>
+                  <option value="3">3 — TUNER</option>
+                  <option value="4">4 — REC_PULSE_1HZ</option>
+                </select>
+              </div>
+              <div class="sys-info-grid">
+                <div class="sys-info-cell">
+                  <span class="sys-info-k">Wireless</span>
+                  <strong class="sys-info-v num" id="sys-wireless">wifi</strong>
+                </div>
+                <div class="sys-info-cell">
+                  <span class="sys-info-k">Revision</span>
+                  <strong class="sys-info-v num" id="sys-revision">0</strong>
+                </div>
+                <div class="sys-info-cell">
+                  <span class="sys-info-k">Schema</span>
+                  <strong class="sys-info-v num" id="sys-schema">v1</strong>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Stage Tuner Modal -->
+  <div class="modal-backdrop" id="tuner-modal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="tuner-modal-title">
+      <div class="modal-header">
+        <h2 id="tuner-modal-title">Chromatic Tuner (A4 = 440 Hz)</h2>
+        <button type="button" id="btn-close-tuner" class="btn btn-icon" aria-label="Close tuner">&times;</button>
+      </div>
+      <div class="tuner-modal-body">
+        <div class="tuner-modal-note num" id="modal-tuner-note">--</div>
+        <div class="tuner-modal-freq num" id="modal-tuner-freq">---.- Hz</div>
+        <div class="tuner-modal-gauge">
+          <span class="num">-50c</span>
+          <div class="tuner-modal-track">
+            <div class="tuner-center-mark"></div>
+            <div class="tuner-needle" id="modal-tuner-needle"></div>
+          </div>
+          <span class="num">+50c</span>
+        </div>
+        <div class="tuner-modal-cents num" id="modal-tuner-cents">0 cents</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
