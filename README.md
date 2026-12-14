@@ -30,6 +30,7 @@
 ```text
 migry/
 ├── README.md                     # 本ファイル（概要・クイックスタート）
+├── HANDOFF.md                    # 別モデル／開発者向け引き継ぎ書・今後の TODO・既知の罠
 ├── .gitignore                    # KiCad / Pico SDK / C・C++ / Python / OS 一時ファイル除外設定
 ├── docs/
 │   ├── REQUIREMENTS.md           # 全体要件定義・システムアーキテクチャ正本（v6.0-rev1）
@@ -61,6 +62,7 @@ migry/
 
 ## ドキュメント一覧
 
+- **[引き継ぎ書・今後の TODO・既知の罠 (`HANDOFF.md`)](HANDOFF.md)**（別モデル・開発者の作業開始前に必読）
 - [要件定義・システムアーキテクチャ仕様書 (`docs/REQUIREMENTS.md`)](docs/REQUIREMENTS.md)
 - [完全通信・データ契約仕様書 (`docs/PROTOCOL.md`)](docs/PROTOCOL.md)
 - [開発ロードマップ・ゲート基準・チェックリスト (`docs/ROADMAP.md`)](docs/ROADMAP.md)
