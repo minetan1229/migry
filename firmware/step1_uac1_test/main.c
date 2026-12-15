@@ -27,6 +27,10 @@
 #include "tusb.h"
 #include "usb_descriptors.h"
 
+#if !defined(TUSB_VERSION_NUMBER) || (TUSB_VERSION_NUMBER < 2000)
+#error "migry Step 1 UAC1 firmware requires TinyUSB >= 0.20.0 (pass -DPICO_TINYUSB_PATH=<path> to cmake)"
+#endif
+
 //--------------------------------------------------------------------+
 // Configuration & Constants
 //--------------------------------------------------------------------+
@@ -75,6 +79,8 @@ static volatile bool     g_out_streaming   = false;
 static volatile bool     g_in_streaming    = false;
 static volatile uint32_t g_current_rate    = MIGRY_AUDIO_SAMPLE_RATE;
 static volatile uint32_t g_feedback_16_16  = FEEDBACK_48KHZ_16_16;
+static volatile uint32_t g_tx_pending_pkts = 0;
+static volatile uint64_t g_last_rx_us      = 0;
 
 // UAC1 Feature Unit control states
 static uint8_t g_spk_mute = 0;
@@ -191,8 +197,31 @@ void audio_consume_rx_2ch(const uint8_t *src_buf, uint32_t num_frames) {
 }
 
 //--------------------------------------------------------------------+
-// TinyUSB Audio Class 1.0 Callbacks
+// TinyUSB Device & Audio Class 1.0 Callbacks
 //--------------------------------------------------------------------+
+
+// Initialize explicit feedback value before host selects Alt 1 so the very
+// first feedback packet sent by TinyUSB is 48.000 samples/ms (not 0x000000).
+void tud_mount_cb(void) {
+    g_feedback_16_16 = FEEDBACK_48KHZ_16_16;
+    tud_audio_fb_set(g_feedback_16_16);
+}
+
+// Called by TinyUSB on each USB IN isochronous transfer completion (SOF-locked).
+// Signals audio_task() to push the next 1 ms (48-frame) packet into the TX FIFO.
+bool tud_audio_tx_done_isr(uint8_t rhport, uint16_t n_bytes_sent, uint8_t func_id,
+                           uint8_t ep_in, uint8_t cur_alt_setting) {
+    (void) rhport;
+    (void) n_bytes_sent;
+    (void) func_id;
+    (void) ep_in;
+    if (cur_alt_setting != 0 && g_in_streaming) {
+        if (g_tx_pending_pkts < 4U) {
+            g_tx_pending_pkts++;
+        }
+    }
+    return true;
+}
 
 // Explicit Feedback configuration: report 48.000 samples/ms in 10.14 format
 void tud_audio_feedback_params_cb(uint8_t func_id, uint8_t alt_itf,
@@ -215,14 +244,18 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
         if (g_out_streaming) {
             g_feedback_16_16 = FEEDBACK_48KHZ_16_16;
             tud_audio_fb_set(g_feedback_16_16);
+            g_last_rx_us = time_us_64();
         }
     } else if (itf == ITF_NUM_AUDIO_STREAMING_IN) {
         g_in_streaming = (alt != 0);
         if (g_in_streaming) {
-            // Reset phase on stream start for clean capture inspection
+            // Reset phase and prefill 2 ms of audio into TX FIFO to prevent startup ZLP
             g_phase[0] = 0;
             g_phase[1] = 0;
             g_phase[2] = 0;
+            g_tx_pending_pkts = 2U;
+        } else {
+            g_tx_pending_pkts = 0U;
         }
     }
     return true;
@@ -328,71 +361,63 @@ bool tud_audio_get_req_entity_cb(uint8_t rhport, tusb_control_request_t const *p
 }
 
 //--------------------------------------------------------------------+
-// 1 ms Audio Streaming Task (TX 3ch IN + RX 2ch OUT + Explicit Feedback)
+// Audio Streaming Task (USB-driven TX 3ch IN + RX 2ch OUT + Explicit Feedback)
 //--------------------------------------------------------------------+
-static void audio_task_1ms(void) {
-    static uint64_t next_tick_us = 0;
-    uint64_t now_us = time_us_64();
-
-    if (next_tick_us == 0) {
-        next_tick_us = now_us + 1000ULL;
-        return;
-    }
-    if (now_us < next_tick_us) {
-        return;
-    }
-    next_tick_us += 1000ULL;
-    // Prevent runaway catch-up after long stall
-    if (now_us > next_tick_us + 5000ULL) {
-        next_tick_us = now_us + 1000ULL;
-    }
-
-    // 1) Process 3ch IN (Device -> Host, 432 B/ms nominal)
+static void audio_task(void) {
+    // 1) Process 3ch IN (Device -> Host, 432 B/ms nominal), paced by USB TX completions
     if (g_in_streaming) {
         const uint32_t expected_tx_bytes = AUDIO_FRAMES_PER_MS * AUDIO_IN_FRAME_BYTES;  // 432 B
-        audio_fill_tx_3ch(g_tx_buf, AUDIO_FRAMES_PER_MS);
-        uint16_t written = tud_audio_write(g_tx_buf, (uint16_t)expected_tx_bytes);
-        if (written == expected_tx_bytes) {
-            g_stats.tx_packets++;
-            g_stats.tx_frames += AUDIO_FRAMES_PER_MS;
-        } else {
-            g_stats.tx_underruns++;
+        while (g_tx_pending_pkts > 0U) {
+            audio_fill_tx_3ch(g_tx_buf, AUDIO_FRAMES_PER_MS);
+            uint16_t written = tud_audio_write(g_tx_buf, (uint16_t)expected_tx_bytes);
+            g_tx_pending_pkts--;
+            if (written == expected_tx_bytes) {
+                g_stats.tx_packets++;
+                g_stats.tx_frames += AUDIO_FRAMES_PER_MS;
+            } else {
+                g_stats.tx_underruns++;
+                break;
+            }
         }
     }
 
-    // 2) Process 2ch OUT (Host -> Device, 288 B/ms nominal)
+    // 2) Process 2ch OUT (Host -> Device, 288 B/ms nominal) as packets arrive
     if (g_out_streaming) {
         // Keep Explicit Feedback updated at 48.000 samples/ms (10.14 on wire)
         tud_audio_fb_set(g_feedback_16_16);
 
         uint16_t avail = tud_audio_available();
-        if (avail == 0) {
-            g_stats.rx_underruns++;
-        } else {
-            // Drain up to 1 max-size packet (294 B) per 1 ms tick
+        if (avail >= AUDIO_OUT_FRAME_BYTES) {
+            g_last_rx_us = time_us_64();
+            // Drain up to 1 max-size packet (294 B) aligned to whole 6-byte frames
             uint16_t to_read = (avail > sizeof(g_rx_buf)) ? (uint16_t)sizeof(g_rx_buf) : avail;
-            uint16_t n_read  = tud_audio_read(g_rx_buf, to_read);
-            if (n_read == 0) {
-                g_stats.rx_underruns++;
-            } else {
-                if ((n_read % AUDIO_OUT_FRAME_BYTES) != 0) {
-                    // Misaligned packet (not a multiple of 6 bytes = 2ch * S24_3LE)
+            to_read -= (uint16_t)(to_read % AUDIO_OUT_FRAME_BYTES);
+            uint16_t n_read = tud_audio_read(g_rx_buf, to_read);
+            if (n_read > 0U) {
+                if ((n_read % AUDIO_OUT_FRAME_BYTES) != 0U) {
                     g_stats.rx_drops++;
                 }
                 uint32_t frames = n_read / AUDIO_OUT_FRAME_BYTES;
-                if (frames > 0) {
+                if (frames > 0U) {
                     audio_consume_rx_2ch(g_rx_buf, frames);
                     g_stats.rx_packets++;
                     g_stats.rx_frames += frames;
                 }
             }
-            // If FIFO still has > 2 frames backlog, count as overflow/drop risk and drain
+            // If FIFO still has > 2 packets backlog, count as overflow/drop risk and drain
             if (tud_audio_available() > (2U * MIGRY_AUDIO_EP_SZ_OUT)) {
                 g_stats.rx_drops++;
                 while (tud_audio_available() > MIGRY_AUDIO_EP_SZ_OUT) {
                     uint16_t dump = tud_audio_read(g_rx_buf, sizeof(g_rx_buf));
-                    if (dump == 0) break;
+                    if (dump == 0U) break;
                 }
+            }
+        } else {
+            // Only flag an RX underrun if no host packet has arrived for > 5 ms
+            uint64_t now_us = time_us_64();
+            if (g_last_rx_us != 0ULL && (now_us - g_last_rx_us) > 5000ULL) {
+                g_stats.rx_underruns++;
+                g_last_rx_us = now_us;
             }
         }
     }
@@ -477,7 +502,7 @@ int main(void) {
 
     while (true) {
         tud_task();
-        audio_task_1ms();
+        audio_task();
         telemetry_task_1s();
     }
     return 0;

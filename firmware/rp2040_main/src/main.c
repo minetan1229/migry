@@ -26,6 +26,10 @@
 #include "pico/stdlib.h"
 #include "tusb.h"
 
+#if !defined(TUSB_VERSION_NUMBER) || (TUSB_VERSION_NUMBER < 2000)
+#error "migry RP2040 main firmware requires TinyUSB >= 0.20.0 (pass -DPICO_TINYUSB_PATH=<path> to cmake)"
+#endif
+
 #include "migry_config.h"
 #include "protocol.h"
 #include "i2s_audio.h"

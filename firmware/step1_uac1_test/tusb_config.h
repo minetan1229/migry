@@ -90,6 +90,7 @@ extern "C" {
 
 // Enable IN (3ch Mic/Line), OUT (2ch Speaker/Line), and Explicit Feedback EP
 #define CFG_TUD_AUDIO_ENABLE_EP_IN                       1
+#define CFG_TUD_AUDIO_EP_IN_FLOW_CONTROL                 1
 #define CFG_TUD_AUDIO_ENABLE_EP_OUT                      1
 #define CFG_TUD_AUDIO_ENABLE_FEEDBACK_EP                 1
 #define CFG_TUD_AUDIO_ENABLE_INTERRUPT_EP                0

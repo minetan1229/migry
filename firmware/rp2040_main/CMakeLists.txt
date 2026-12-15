@@ -12,6 +12,12 @@ set(PICO_BOARD pico CACHE STRING "Board type")
 
 pico_sdk_init()
 
+# Verify TinyUSB >= 0.20.0 (required for UAC 1.0 device support)
+if(NOT DEFINED PICO_TINYUSB_PATH)
+    message(STATUS "PICO_TINYUSB_PATH is not set; using Pico SDK bundled TinyUSB. "
+                   "If compilation fails with a TinyUSB version error, pass -DPICO_TINYUSB_PATH=<path-to-tinyusb>=0.20.0")
+endif()
+
 add_executable(migry_rp2040_main
     src/main.c
     src/usb_descriptors.c

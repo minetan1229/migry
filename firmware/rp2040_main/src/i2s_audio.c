@@ -657,6 +657,13 @@ static void i2s_setup_pio_and_dma(void) {
 // TinyUSB UAC1 Callbacks
 //--------------------------------------------------------------------+
 
+// Initialize explicit feedback before host selects Alt 1 so the first
+// feedback packet is 48.000 samples/ms (never 0x000000).
+void tud_mount_cb(void) {
+    migry_fb_init(&g_fb_ctrl, MIGRY_AUDIO_OUT_TARGET_FRAMES);
+    tud_audio_fb_set(migry_fb_10_14_to_16_16(MIGRY_FB_NOMINAL_10_14));
+}
+
 void tud_audio_feedback_params_cb(uint8_t func_id, uint8_t alt_itf,
                                   audio_feedback_params_t *feedback_param) {
     (void)func_id;

@@ -200,29 +200,65 @@ def stop_ap(ap_con: str, dry_run: bool) -> None:
         run_cmd(["systemctl", "stop", "hostapd", "dnsmasq"], dry_run=dry_run, ignore_error=True)
 
 
-def start_ap(ap_con: str, dry_run: bool) -> None:
-    if dry_run or shutil.which("nmcli") is not None:
-        run_cmd(["nmcli", "con", "up", ap_con], dry_run=dry_run, ignore_error=False)
-    else:
-        run_cmd(["systemctl", "start", "dnsmasq", "hostapd"], dry_run=dry_run, ignore_error=False)
+def _wait_wlan_ready(timeout_sec: float = 5.0, interval_sec: float = 0.5) -> bool:
+    """rfkill unblock 後に NetworkManager の wlan0 が利用可能になるまで待機する。"""
+    if shutil.which("nmcli") is None:
+        time.sleep(1.0)
+        return True
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        res = subprocess.run(
+            ["nmcli", "-t", "-f", "DEVICE,STATE", "dev"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode == 0:
+            for line in res.stdout.splitlines():
+                if line.startswith("wlan0:"):
+                    state = line.split(":", 1)[1].strip().lower()
+                    if state not in ("unavailable", "unmanaged"):
+                        return True
+        time.sleep(interval_sec)
+    return False
 
 
-def apply_wireless_mode(mode: str, ap_con: str, dry_run: bool) -> None:
+def start_ap(ap_con: str, dry_run: bool, max_retries: int = 5, retry_delay_sec: float = 0.5) -> bool:
+    if dry_run:
+        return run_cmd(["nmcli", "con", "up", ap_con], dry_run=True, ignore_error=False)
+
+    if shutil.which("nmcli") is not None:
+        _wait_wlan_ready(timeout_sec=5.0, interval_sec=0.5)
+        for attempt in range(1, max_retries + 1):
+            if run_cmd(["nmcli", "con", "up", ap_con], dry_run=False, ignore_error=(attempt < max_retries)):
+                return True
+            if attempt < max_retries:
+                LOG.info("Wi-Fi AP 起動をリトライします (%d/%d)...", attempt, max_retries)
+                time.sleep(retry_delay_sec)
+        LOG.error("Wi-Fi AP '%s' の起動に失敗しました (最大リトライ回数到達)", ap_con)
+        return False
+
+    # hostapd + dnsmasq フォールバック
+    run_cmd(["ip", "addr", "replace", "192.168.4.1/24", "dev", "wlan0"], dry_run=False, ignore_error=True)
+    run_cmd(["ip", "link", "set", "wlan0", "up"], dry_run=False, ignore_error=True)
+    return run_cmd(["systemctl", "start", "dnsmasq", "hostapd"], dry_run=False, ignore_error=False)
+
+
+def apply_wireless_mode(mode: str, ap_con: str, dry_run: bool) -> bool:
     LOG.info("無線モードを適用します: %s", mode.upper())
     if mode == MODE_OFF:
         stop_ap(ap_con, dry_run=dry_run)
-        run_cmd(["rfkill", "block", "all"], dry_run=dry_run)
+        return run_cmd(["rfkill", "block", "all"], dry_run=dry_run)
     elif mode == MODE_BLE:
         stop_ap(ap_con, dry_run=dry_run)
-        run_cmd(["rfkill", "block", "wifi"], dry_run=dry_run)
-        run_cmd(["rfkill", "unblock", "bluetooth"], dry_run=dry_run)
+        ok_wifi = run_cmd(["rfkill", "block", "wifi"], dry_run=dry_run)
+        ok_bt = run_cmd(["rfkill", "unblock", "bluetooth"], dry_run=dry_run)
+        return ok_wifi and ok_bt
     elif mode == MODE_WIFI:
         run_cmd(["rfkill", "block", "bluetooth"], dry_run=dry_run)
-        run_cmd(["rfkill", "unblock", "wifi"], dry_run=dry_run)
-        if not dry_run:
-            # rfkill 解除直後の WLAN デバイス復帰待ち
-            time.sleep(0.5)
-        start_ap(ap_con, dry_run=dry_run)
+        ok_wifi = run_cmd(["rfkill", "unblock", "wifi"], dry_run=dry_run)
+        ok_ap = start_ap(ap_con, dry_run=dry_run)
+        return ok_wifi and ok_ap
     else:
         raise ValueError(f"不正なモード: {mode}")
 
@@ -284,12 +320,13 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     reader = GpioReader(chip=args.chip, gpio_ble=args.gpio_ble, gpio_wifi=args.gpio_wifi)
     try:
-        current_mode = read_debounced_mode(reader, debounce_ms=args.debounce_ms)
-        LOG.info("起動時のスイッチ位置を検出: %s", current_mode.upper())
-        apply_wireless_mode(current_mode, ap_con=args.ap_con, dry_run=args.dry_run)
+        target_mode = read_debounced_mode(reader, debounce_ms=args.debounce_ms)
+        LOG.info("起動時のスイッチ位置を検出: %s", target_mode.upper())
+        applied = apply_wireless_mode(target_mode, ap_con=args.ap_con, dry_run=args.dry_run)
+        current_mode: Optional[str] = target_mode if applied else None
 
         if args.once:
-            return 0
+            return 0 if applied else 1
 
         poll_sec = max(0.05, args.poll_ms / 1000.0)
         while not stop_requested:
@@ -300,9 +337,12 @@ def main(argv: Optional[list[str]] = None) -> int:
             if raw_mode != current_mode:
                 stable_mode = read_debounced_mode(reader, debounce_ms=args.debounce_ms)
                 if stable_mode != current_mode:
-                    LOG.info("スイッチ切替を検出: %s -> %s", current_mode.upper(), stable_mode.upper())
-                    apply_wireless_mode(stable_mode, ap_con=args.ap_con, dry_run=args.dry_run)
-                    current_mode = stable_mode
+                    if current_mode is None:
+                        LOG.info("無線モード適用を再試行します: %s", stable_mode.upper())
+                    else:
+                        LOG.info("スイッチ切替を検出: %s -> %s", current_mode.upper(), stable_mode.upper())
+                    if apply_wireless_mode(stable_mode, ap_con=args.ap_con, dry_run=args.dry_run):
+                        current_mode = stable_mode
     finally:
         reader.close()
 
