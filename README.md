@@ -33,6 +33,7 @@ migry/
 ├── HANDOFF.md                    # 別モデル／開発者向け引き継ぎ書・今後の TODO・既知の罠
 ├── .gitignore                    # KiCad / Pico SDK / C・C++ / Python / OS 一時ファイル除外設定
 ├── docs/
+│   ├── PROJECT_OVERVIEW.md       # 何がしたいのか・具体的な機能・設計思想・現在地の全体まとめ
 │   ├── REQUIREMENTS.md           # 全体要件定義・システムアーキテクチャ正本（v6.0-rev1）
 │   ├── WIRING_NETLIST.md         # Step 2 確定・完全配線表（Board 1 / Board 2 / ハーネス）
 │   ├── BOM_AND_PROCUREMENT.md    # 部品表（BOM）・購入先・価格比較
@@ -62,6 +63,7 @@ migry/
 
 ## ドキュメント一覧
 
+- **[プロジェクト概要：何がしたいのか・何を作るのか (`docs/PROJECT_OVERVIEW.md`)](docs/PROJECT_OVERVIEW.md)**（目的・具体的な体験・設計思想・現在地のまとめ）
 - **[引き継ぎ書・今後の TODO・既知の罠 (`HANDOFF.md`)](HANDOFF.md)**（別モデル・開発者の作業開始前に必読）
 - [要件定義・システムアーキテクチャ仕様書 (`docs/REQUIREMENTS.md`)](docs/REQUIREMENTS.md)
 - [完全通信・データ契約仕様書 (`docs/PROTOCOL.md`)](docs/PROTOCOL.md)
